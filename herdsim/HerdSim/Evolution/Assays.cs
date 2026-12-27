@@ -1,0 +1,90 @@
+using HerdSim.Brains;
+using HerdSim.Recipes;
+using HerdSim.Simulation;
+
+namespace HerdSim.Evolution;
+
+/// <summary>Totals of one assay and how the prey's death rate compares with the unchanged creatures (95% interval).</summary>
+public sealed record AssayResult(string Name, Tally Total, double HazardRatio, double Low, double High);
+
+/// <summary>
+/// Reruns evolved creatures with one sense or condition changed. All assays use the same starting positions,
+/// so differences come from the change and not from luck in the setup.
+/// </summary>
+public static class Assays
+{
+    public const string Unchanged = "unchanged", PreyBlind = "preyBlindToEachOther", PackPrefix = "packOf";
+
+    public static List<AssayResult> Run(Recipe recipe, Genomes genomes, int worlds, ParallelOptions parallel)
+    {
+        IBrain preyBrain = Brain.Create(recipe.Prey), predatorBrain = Brain.Create(recipe.Predator);
+        ulong seed = Rng.Seed(recipe.Seed, 777_777);
+        IReadOnlyList<Arena>? reference = null;
+        var results = new List<AssayResult>();
+
+        void Assay(string name, Handicap handicap = default, int? predators = null)
+        {
+            var changed = predators is { } count ? WithPredators(recipe, count, evolved: genomes.Predators.Length > 0) : recipe;
+            var evaluation = Evaluation.Run(changed, preyBrain, predatorBrain, genomes, worlds, seed, parallel, handicap);
+            reference ??= evaluation.Arenas;
+            var (ratio, low, high) = Compare(evaluation.Arenas, reference);
+            results.Add(new AssayResult(name, evaluation.Total(), ratio, low, high));
+        }
+
+        Assay(Unchanged);
+        Assay(PreyBlind, new Handicap { PreyBlindToEachOther = true });
+        if (recipe.Predator.Count > 1)
+            Assay("predatorsBlindToEachOther", new Handicap { PredatorsBlindToEachOther = true });
+        if (recipe.Signals.Enabled)
+        {
+            Assay("deaf", new Handicap { Deaf = true });
+            Assay("delayedSignals", new Handicap { DelayedSignals = true });
+        }
+        Assay("noPredators", predators: 0);
+        if (recipe.Evolution.Mode == EvolutionMode.Continuous)
+            return results; // births and deaths change the number of predators anyway
+        foreach (int pack in new[] { 1, 2, 4, 6 })
+            Assay($"{PackPrefix}{pack}", predators: pack);
+        return results;
+    }
+
+    private static Recipe WithPredators(Recipe recipe, int count, bool evolved)
+    {
+        var changed = RecipeLoader.With(recipe, []);
+        changed.Predator.Count = count;
+        changed.Predator.Scripted = evolved ? Math.Min(recipe.Predator.Scripted, count) : count;
+        changed.Ecology.MinPredators = Math.Min(recipe.Ecology.MinPredators, count);
+        return changed;
+    }
+
+    /// <summary>Ratio of death rates with a bootstrap interval that resamples whole worlds in pairs.</summary>
+    private static (double Ratio, double Low, double High) Compare(IReadOnlyList<Arena> changed, IReadOnlyList<Arena> reference)
+    {
+        const int resamples = 1000;
+        var rng = new Rng(1);
+        double Ratio(Func<int, int> pick)
+        {
+            double kills = 0, steps = 0, referenceKills = 0, referenceSteps = 0;
+            for (int i = 0; i < changed.Count; i++)
+            {
+                var (a, b) = (changed[pick(i)].Tally, reference[pick(i)].Tally);
+                kills += a[Count.Kills];
+                steps += a[Count.PreySteps];
+                referenceKills += b[Count.Kills];
+                referenceSteps += b[Count.PreySteps];
+            }
+            return referenceKills == 0 ? double.NaN : kills / steps / (referenceKills / referenceSteps);
+        }
+        var samples = new List<double>(resamples);
+        var picks = new int[changed.Count];
+        for (int s = 0; s < resamples; s++)
+        {
+            for (int i = 0; i < picks.Length; i++) picks[i] = rng.Below(picks.Length);
+            double ratio = Ratio(i => picks[i]);
+            if (double.IsFinite(ratio)) samples.Add(ratio); // undefined when a resample happens to contain no kills
+        }
+        if (samples.Count == 0) return (double.NaN, double.NaN, double.NaN);
+        samples.Sort();
+        return (Ratio(i => i), samples[samples.Count * 25 / 1000], samples[samples.Count * 975 / 1000]);
+    }
+}

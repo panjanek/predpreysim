@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="HerdSim/HerdSim.csproj" />
+  <Project Path="HerdSim.Tests/HerdSim.Tests.csproj" />
+</Solution>

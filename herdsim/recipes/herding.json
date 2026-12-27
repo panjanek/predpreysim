@@ -1,0 +1,17 @@
+{
+  "name": "herding",
+  "description": "First milestone: unrelated prey and predators evolve from random brains; prey should form herds",
+
+  // Grazing is possible everywhere, so staying together costs no food.
+  "food": { "pastureIncome": 0.01 },
+
+  // A crowd confuses predators, and every kill keeps them busy for a while.
+  "attack": { "confusion": 1, "handlingSteps": 80, "failedAttackSteps": 15 },
+
+  // A prey that sees a predator gives an alarm cue whether it wants to or not.
+  "signals": { "enabled": true, "involuntary": 1, "range": 120 },
+
+  "prey": { "count": 32, "population": 256, "grouping": "unrelated", "brain": "neural" },
+  "predator": { "count": 3, "population": 64, "grouping": "unrelated", "brain": "neural" },
+  "evolution": { "generations": 250, "worlds": 48 }
+}

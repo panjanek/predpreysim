@@ -1,0 +1,16 @@
+{
+  "name": "pack-hunting",
+  "description": "Second milestone: attacks succeed more often when predators come from several sides; will packs surround prey?",
+  "world": { "steps": 700 },
+  "attack": {
+    "confusion": 0, "handlingSteps": 20, "failedAttackSteps": 20,
+    "cooperation": "flanking", "soloSuccess": 0.1, "assistRadius": 30, "shareRadius": 100
+  },
+  // Scripted prey flee perfectly, which gives the predators a steady challenge.
+  "prey": { "count": 24, "scripted": 24 },
+  "predator": {
+    "count": 4, "population": 48, "grouping": "clones", "brain": "rules",
+    "speed": 1.3, "vision": 120, "neighbourVision": 200
+  },
+  "evolution": { "generations": 200, "worlds": 96 }
+}

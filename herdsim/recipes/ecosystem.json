@@ -1,0 +1,7 @@
+{
+  "name": "ecosystem",
+  "description": "No fitness function: creatures are born next to their parent, live on energy and die (see sweeps/ecosystem-controls.json)",
+  "attack": { "confusion": 1, "handlingSteps": 80 },
+  "signals": { "enabled": true, "involuntary": 1 },
+  "evolution": { "mode": "continuous", "worlds": 16, "generations": 150 }
+}

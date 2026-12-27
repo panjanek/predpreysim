@@ -1,0 +1,7 @@
+{
+  "extends": "herding.json",
+  "name": "scatter",
+  "description": "Control: predators kill instantly and repeatedly, as in the original app, so prey should not herd",
+  "attack": { "confusion": 0, "handlingSteps": 0, "failedAttackSteps": 0 },
+  "signals": { "enabled": false }
+}

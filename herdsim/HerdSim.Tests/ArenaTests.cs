@@ -1,0 +1,236 @@
+using HerdSim.Brains;
+using HerdSim.Recipes;
+using HerdSim.Simulation;
+
+namespace HerdSim.Tests;
+
+public class ArenaTests
+{
+    private static double Metric(Tally tally, string name) => Tally.Columns.First(c => c.Name == name).Value(tally);
+
+    /// <summary>Creatures that stand still, for tests that need exact positions.</summary>
+    private static Recipe Still(params (string, System.Text.Json.Nodes.JsonNode?)[] settings) => Make.Recipe(
+        [("prey.speed", 0), ("predator.speed", 0), ("prey.bodyRadius", 0), ("predator.bodyRadius", 0), .. settings]);
+
+    [Test]
+    public void The_same_seed_gives_the_same_history_and_another_seed_does_not()
+    {
+        float[] Positions(ulong seed)
+        {
+            var arena = Make.Scripted(Make.Recipe(("food.items", 20)), 20, 3, seed);
+            arena.Run(200);
+            return [.. arena.X.Where(float.IsFinite)];
+        }
+        Assert.That(Positions(1), Is.EqualTo(Positions(1)));
+        Assert.That(Positions(1), Is.Not.EqualTo(Positions(2)));
+    }
+
+    [TestCase(Edges.Wrap)]
+    [TestCase(Edges.Walls)]
+    public void Creatures_stay_inside_the_world(Edges edges)
+    {
+        var arena = Make.Scripted(Make.Recipe(("world.edges", edges.ToString().ToLowerInvariant()), ("world.size", 200), ("prey.neighbourVision", 90), ("predator.neighbourVision", 90)), 40, 4);
+        for (int i = 0; i < 500; i++)
+        {
+            arena.Step();
+            Assert.That(arena.X.Concat(arena.Y).Where(float.IsFinite), Has.All.InRange(0f, MathF.BitDecrement(200)));
+        }
+    }
+
+    [Test]
+    public void Randomly_placed_prey_score_about_one_on_the_herding_metrics()
+    {
+        var total = new Tally();
+        for (ulong seed = 0; seed < 400; seed++)
+        {
+            var arena = Make.Scripted(Still(), 32, 0, seed);
+            arena.Run(1);
+            total.Add(arena.Tally);
+        }
+        Assert.That(Metric(total, "preyDensity"), Is.EqualTo(1).Within(0.05));
+        Assert.That(Metric(total, "preySpacing"), Is.EqualTo(1).Within(0.05));
+        Assert.That(Metric(total, "preyAlignment"), Is.EqualTo(0).Within(0.05));
+    }
+
+    [Test]
+    public void Two_groups_across_the_edge_count_as_one_herd()
+    {
+        var arena = Make.Scripted(Still(), 10, 0);
+        for (int i = 0; i < 10; i++)
+            Make.Put(arena, i, i < 5 ? 2 : 396, 100 + i % 5 * 6);
+        arena.Run(1);
+        Assert.That(Metric(arena.Tally, "herdSize"), Is.EqualTo(10));
+        Assert.That(Metric(arena.Tally, "preyAlignment"), Is.EqualTo(1).Within(1e-5));
+    }
+
+    [Test]
+    public void Bodies_push_each_other_apart()
+    {
+        var arena = Make.Scripted(Make.Recipe(("prey.speed", 0), ("prey.bodyRadius", 3)), 2, 0);
+        Make.Put(arena, 0, 100, 100);
+        Make.Put(arena, 1, 101, 100);
+        arena.Step();
+        Assert.That(arena.X[1] - arena.X[0], Is.EqualTo(6).Within(1e-3));
+    }
+
+    [Test]
+    public void Handling_time_limits_how_fast_a_predator_kills()
+    {
+        int Survivors(int handling)
+        {
+            var arena = Make.Scripted(Still(("attack.confusion", 0), ("attack.handlingSteps", handling)), 20, 1);
+            for (int i = 0; i < 20; i++) Make.Put(arena, i, 100, 100);
+            Make.Put(arena, arena.PredatorStart, 100, 100);
+            for (int i = 0; i < 15; i++) arena.Step();
+            return arena.PreyAlive;
+        }
+        Assert.That(Survivors(0), Is.EqualTo(5));
+        Assert.That(Survivors(9), Is.EqualTo(18));
+    }
+
+    [Test]
+    public void Confusion_makes_attacks_on_a_crowd_fail_in_proportion_to_its_size()
+    {
+        int kills = 0;
+        const int rounds = 4000;
+        for (ulong seed = 0; seed < rounds; seed++)
+        {
+            var arena = Make.Scripted(Still(("attack.confusion", 1)), 10, 1, seed);
+            for (int i = 0; i < 10; i++) Make.Put(arena, i, 100 + i, 100);
+            Make.Put(arena, arena.PredatorStart, 100, 100);
+            arena.Step();
+            kills += 10 - arena.PreyAlive;
+        }
+        Assert.That((double)kills / rounds, Is.EqualTo(0.1).Within(0.02));
+    }
+
+    [TestCase(90, 110, 0.95)] // both sides
+    [TestCase(110, 111, 0.1)] // same side
+    public void Flanking_pays_for_attacking_from_opposite_sides(float firstX, float secondX, double expected)
+    {
+        int kills = 0;
+        const int rounds = 2000;
+        for (ulong seed = 0; seed < rounds; seed++)
+        {
+            var arena = Make.Scripted(Still(("attack.confusion", 0), ("attack.cooperation", "flanking"), ("attack.killRadius", 11), ("attack.failedAttackSteps", 1000)), 1, 2, seed);
+            Make.Put(arena, 0, 100, 100);
+            Make.Put(arena, arena.PredatorStart, firstX, 100);
+            Make.Put(arena, arena.PredatorStart + 1, secondX, 100);
+            arena.Busy[arena.PredatorStart + 1] = 1000; // only one of them strikes
+            arena.Step();
+            kills += 1 - arena.PreyAlive;
+        }
+        Assert.That((double)kills / rounds, Is.EqualTo(expected).Within(0.06));
+    }
+
+    [Test]
+    public void Shared_kills_feed_every_predator_nearby()
+    {
+        var arena = Make.Scripted(Still(("attack.confusion", 0), ("attack.shareRadius", 50), ("predator.moveCost", 0)), 1, 3);
+        Make.Put(arena, 0, 100, 100);
+        Make.Put(arena, arena.PredatorStart, 100, 101);
+        Make.Put(arena, arena.PredatorStart + 1, 130, 100);
+        Make.Put(arena, arena.PredatorStart + 2, 300, 300);
+        arena.Step();
+        Assert.That(arena.Fitness[arena.PredatorStart..(arena.PredatorStart + 3)], Is.EqualTo(new[] { 0.5f, 0.5f, 0f }));
+    }
+
+    /// <summary>A rule brain that never moves and therefore hides wherever hiding is allowed.</summary>
+    private static float[] Motionless()
+    {
+        var genome = new float[new RuleBrain().GenomeSize];
+        genome[new RuleBrain().GeneNames.ToList().IndexOf("speedBase")] = -10;
+        return genome;
+    }
+
+    [TestCase("anywhere", true)]
+    [TestCase("none", false)]
+    public void Hidden_prey_are_safe_but_earn_nothing(string mode, bool safe)
+    {
+        var recipe = Still(("hiding.mode", mode), ("attack.confusion", 0));
+        var arena = new Arena(recipe, new Cast(new RuleBrain(), new RuleBrain(), [Motionless()], [null]), 1);
+        Make.Put(arena, 0, 100, 100);
+        Make.Put(arena, arena.PredatorStart, 100, 100);
+        arena.Step();
+        Assert.That(arena.PreyAlive, Is.EqualTo(safe ? 1 : 0));
+        Assert.That(arena.Tally[Count.PreyIncome], Is.EqualTo(safe ? 0 : recipe.Food.PastureIncome));
+    }
+
+    [Test]
+    public void Only_prey_inside_a_refuge_can_hide_there()
+    {
+        var recipe = Still(("hiding.mode", "refuges"), ("hiding.refuges", 1));
+        var arena = new Arena(recipe, new Cast(new RuleBrain(), new RuleBrain(), [Motionless(), Motionless()], []), 1);
+        var (x, y) = arena.Refuges[0];
+        Make.Put(arena, 0, x, y);
+        Make.Put(arena, 1, (x + 100) % 400, y);
+        arena.Step();
+        Assert.That((arena.Hidden[0], arena.Hidden[1]), Is.EqualTo((true, false)));
+    }
+
+    [Test]
+    public void The_involuntary_cue_sounds_exactly_when_a_predator_is_visible()
+    {
+        var arena = Make.Scripted(Still(("signals.enabled", true), ("signals.involuntary", 1), ("attack.killRadius", 0)), 2, 1);
+        Make.Put(arena, 0, 100, 100);
+        Make.Put(arena, 1, 300, 300);
+        Make.Put(arena, arena.PredatorStart, 100 + arena_vision - 5, 100);
+        arena.Step();
+        Assert.That((arena.Signalling[0], arena.Signalling[1]), Is.EqualTo((true, false)));
+    }
+
+    private const float arena_vision = 60;
+
+    [Test]
+    public void Prey_cannot_see_predators_outside_their_field_of_view()
+    {
+        bool Seen(float heading)
+        {
+            var arena = Make.Scripted(Still(("prey.fieldOfView", 90), ("signals.enabled", true)), 1, 1);
+            Make.Put(arena, 0, 100, 100, heading);
+            Make.Put(arena, arena.PredatorStart, 130, 100);
+            arena.Step();
+            return arena.Signalling[0];
+        }
+        Assert.That(Seen(0), Is.True, "straight ahead");
+        Assert.That(Seen(MathF.PI), Is.False, "behind");
+    }
+
+    [Test]
+    public void Eaten_food_feeds_the_prey_and_grows_back()
+    {
+        var arena = Make.Scripted(Make.Recipe(("food.pastureIncome", 0), ("food.items", 8)), 1, 0);
+        (arena.ItemX[0], arena.ItemY[0]) = (arena.X[0], arena.Y[0]);
+        arena.Step();
+        Assert.That(arena.Tally[Count.PreyIncome], Is.EqualTo(1));
+        Assert.That(arena.ItemX.Count(float.IsFinite), Is.EqualTo(8));
+    }
+
+    [Test]
+    public void Scent_spreads_and_fades()
+    {
+        var field = new ScentField(new ScentRecipe { Persistence = 0.9f }, 400);
+        field.Emit(ScentField.Prey, 200, 200, 1);
+        field.Advance(0);
+        Assert.That(field.At(ScentField.Prey, 200 + 400f / 64, 200), Is.GreaterThan(0), "reached the next cell");
+        Assert.That(field.Grid(ScentField.Prey).ToArray().Sum(), Is.EqualTo(Math.Pow(0.9, 4)).Within(1e-4));
+        Assert.That(field.At(ScentField.Food, 200, 200), Is.Zero);
+    }
+
+    [Test]
+    public void In_continuous_mode_creatures_are_born_and_stay_within_the_limits()
+    {
+        var recipe = Make.Recipe(("evolution.mode", "continuous"), ("ecology.maxPrey", 40), ("ecology.maxPredators", 6), ("ecology.birthEnergy", 1.5));
+        var rng = new Rng(1);
+        var brain = new RuleBrain();
+        var arena = new Arena(recipe, new Cast(brain, brain, [.. Enumerable.Range(0, 32).Select(_ => brain.Random(ref rng))], [.. Enumerable.Range(0, 3).Select(_ => brain.Random(ref rng))]), 1, continuous: true);
+        for (int i = 0; i < 3000; i++)
+        {
+            arena.Step();
+            Assert.That(arena.PreyAlive, Is.InRange(recipe.Ecology.MinPrey, 40));
+            Assert.That(arena.PredatorsAlive, Is.InRange(recipe.Ecology.MinPredators, 6));
+            Assert.That(arena.Alive.Count(a => a), Is.EqualTo(arena.PreyAlive + arena.PredatorsAlive));
+        }
+        Assert.That(arena.Tally[Count.PreyBorn], Is.GreaterThan(10));
+    }
+}

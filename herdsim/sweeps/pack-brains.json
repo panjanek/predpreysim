@@ -1,0 +1,11 @@
+{
+  "name": "pack-brains",
+  "description": "Do packs learn to surround prey, and does the kind of brain matter?",
+  "recipe": "../recipes/pack-hunting.json",
+  "seeds": [1, 2, 3, 4],
+  "variants": {
+    "rules": {},
+    "neural": { "predator.brain": "neural" },
+    "rules-no-flanking-bonus": { "attack.cooperation": "none" }
+  }
+}

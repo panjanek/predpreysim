@@ -1,0 +1,12 @@
+{
+  "name": "herding-causes",
+  "description": "Which rules make unrelated prey herd?",
+  "recipe": "../recipes/herding.json",
+  "seeds": [1, 2, 3, 4],
+  "variants": {
+    "all": {},
+    "no-cue": { "signals.enabled": false },
+    "no-confusion": { "attack.confusion": 0 },
+    "instant-kills": { "attack.confusion": 0, "attack.handlingSteps": 0, "attack.failedAttackSteps": 0, "signals.enabled": false }
+  }
+}

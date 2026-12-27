@@ -1,0 +1,143 @@
+using HerdSim.Brains;
+using HerdSim.Evolution;
+using HerdSim.Output;
+using HerdSim.Recipes;
+using HerdSim.Simulation;
+
+namespace HerdSim.Tests;
+
+public class EvolutionTests
+{
+    private sealed class Log : IObserver
+    {
+        public List<string> Rows { get; } = [];
+        public List<Tally> Tallies { get; } = [];
+        public void Generation(int generation, Tally tally)
+        {
+            Rows.Add(RunFolder.MetricsRow(generation, tally));
+            Tallies.Add(tally);
+        }
+        public void Checkpoint(int generation, Genomes genomes) { }
+    }
+
+    private static Recipe Small(params (string, System.Text.Json.Nodes.JsonNode?)[] settings) => Make.Recipe(
+        [("world.steps", 150), ("prey.count", 16), ("prey.population", 32), ("predator.population", 16), ("evolution.worlds", 8), ("evolution.generations", 4), .. settings]);
+
+    [TestCase("generational")]
+    [TestCase("continuous")]
+    public void Results_do_not_depend_on_the_number_of_threads(string mode)
+    {
+        (List<string>, float[]) Run(int threads)
+        {
+            var log = new Log();
+            var genomes = Experiment.Run(Small(("evolution.mode", mode)), log, new ParallelOptions { MaxDegreeOfParallelism = threads });
+            return (log.Rows, [.. genomes.Prey.SelectMany(g => g)]);
+        }
+        var (one, two) = (Run(1), Run(8));
+        Assert.That(one.Item1, Is.EqualTo(two.Item1));
+        Assert.That(one.Item2, Is.EqualTo(two.Item2));
+    }
+
+    [TestCase(Grouping.Unrelated, 32)]
+    [TestCase(Grouping.Families, 4)]
+    [TestCase(Grouping.Clones, 1)]
+    public void Grouping_decides_how_many_genomes_share_a_world(Grouping grouping, int expected)
+    {
+        var rng = new Rng(1);
+        var seats = Breeding.Compose(12, 32, 64, grouping, 8, ref rng);
+        Assert.That(seats.Select(w => w.Distinct().Count()), Has.All.EqualTo(expected));
+    }
+
+    [Test]
+    public void Every_genome_is_tested_equally_often()
+    {
+        var rng = new Rng(1);
+        var uses = Breeding.Compose(8, 32, 64, Grouping.Unrelated, 1, ref rng).SelectMany(w => w).CountBy(i => i).ToList();
+        Assert.That(uses, Has.Count.EqualTo(64));
+        Assert.That(uses.Select(u => u.Value), Has.All.EqualTo(4));
+    }
+
+    [Test]
+    public void The_best_genome_survives_and_better_ones_leave_more_children()
+    {
+        var rng = new Rng(2);
+        var brain = new RuleBrain();
+        // Gene 0 marks the parent; mutation is off so that children can be traced.
+        var parents = Enumerable.Range(0, 40).Select(i => Enumerable.Repeat((float)i, brain.GenomeSize).ToArray()).ToArray();
+        var recipe = new EvolutionRecipe { MutationSize = 0, Crossover = 0 };
+        var next = Breeding.NextGeneration(brain, parents, [.. Enumerable.Range(0, 40).Select(i => (double)i)], recipe, ref rng);
+        Assert.That(next[0][0], Is.EqualTo(39));
+        Assert.That(next.Average(g => g[0]), Is.GreaterThan(28));
+        Assert.That(next, Has.Length.EqualTo(40));
+    }
+
+    [Test]
+    public void Prey_learn_to_find_food()
+    {
+        var log = new Log();
+        var recipe = Make.Recipe(("food.pastureIncome", 0), ("food.items", 40), ("predator.count", 0), ("prey.population", 64),
+            ("evolution.worlds", 16), ("evolution.generations", 40), ("world.steps", 300));
+        Experiment.Run(recipe, log, Make.Threads);
+        double Income(IEnumerable<Tally> t) => t.Average(x => x.Ratio(Count.PreyIncome, Count.PreyAtStart));
+        Assert.That(Income(log.Tallies.TakeLast(5)), Is.GreaterThan(1.8 * Income(log.Tallies.Take(3))));
+    }
+
+    [Test]
+    public void Islands_and_schedules_run_together()
+    {
+        var log = new Log();
+        var recipe = Small(("evolution.islands", 2), ("evolution.migrationEvery", 2), ("schedule", System.Text.Json.Nodes.JsonNode.Parse("""[{ "generation": 2, "set": { "attack.killRadius": 0 } }]""")));
+        var genomes = Experiment.Run(recipe, log, Make.Threads);
+        Assert.That(genomes.Prey, Has.Length.EqualTo(32));
+        Assert.That(log.Tallies.Take(2).Sum(t => t[Count.Kills]), Is.GreaterThan(0));
+        Assert.That(log.Tallies.Skip(2).Sum(t => t[Count.Kills]), Is.Zero, "the schedule disarmed the predators");
+    }
+
+    [Test]
+    public void Scripted_species_have_no_genomes()
+    {
+        var genomes = Experiment.Run(Small(("predator.scripted", 3)), new Log(), Make.Threads);
+        Assert.That(genomes.Predators, Is.Empty);
+    }
+
+    [Test]
+    public void Pack_size_assays_also_change_the_number_of_scripted_predators()
+    {
+        var recipe = Small(("predator.scripted", 3), ("evolution.generations", 1));
+        var genomes = Experiment.Run(recipe, new Log(), Make.Threads);
+        var results = Assays.Run(recipe, genomes, 4, Make.Threads).ToDictionary(r => r.Name);
+        Assert.That(new[] { 1, 2, 4, 6 }.Select(n => results[$"packOf{n}"].Total[Count.PredatorsAtStart]), Is.EqualTo(new double[] { 4, 8, 16, 24 }));
+    }
+
+    [TestCase(8, 3, true, true)]
+    [TestCase(8, 7, true, false)] // crowded for another reason, such as a food patch
+    [TestCase(2, 1, false, false)]
+    public void Prey_count_as_herding_only_if_seeing_each_other_keeps_them_together(double density, double whenBlind, bool clustered, bool herding)
+    {
+        Tally WithDensity(double value) => new() { [Count.PreyDensity] = value, [Count.PreySamples] = 1 };
+        var recipe = Make.Recipe(("prey.scripted", 32), ("predator.scripted", 3));
+        var metrics = Tally.Columns.ToDictionary(c => c.Name, _ => new[] { density });
+        metrics["generation"] = [0];
+        var summary = Summary.Create(recipe, metrics, new Genomes([], []),
+            [new(Assays.Unchanged, WithDensity(density), 1, 1, 1), new(Assays.PreyBlind, WithDensity(whenBlind), 1, 1, 1)], 0);
+        Assert.That((summary.Clustered, summary.Herding), Is.EqualTo((clustered, herding)));
+    }
+
+    [TestCase("generational")]
+    [TestCase("continuous")]
+    public void Assays_compare_the_same_worlds(string mode)
+    {
+        var recipe = Small(("evolution.mode", mode), ("signals.enabled", true), ("evolution.generations", 2));
+        var genomes = Experiment.Run(recipe, new Log(), Make.Threads);
+        var results = Assays.Run(recipe, genomes, 12, Make.Threads).ToDictionary(r => r.Name);
+
+        Assert.That(results[Assays.Unchanged].HazardRatio, Is.EqualTo(1));
+        Assert.That((results[Assays.Unchanged].Low, results[Assays.Unchanged].High), Is.EqualTo((1d, 1d)));
+        Assert.That(results["noPredators"].Total[Count.Kills], Is.Zero);
+        if (mode == "generational")
+            Assert.That(results["packOf6"].Total[Count.PredatorsAtStart], Is.EqualTo(72));
+        else
+            Assert.That(results.Keys, Has.None.StartsWith(Assays.PackPrefix), "the number of predators is not fixed");
+        Assert.That(results.Keys, Does.Contain("deaf").And.Contain("delayedSignals"));
+    }
+}

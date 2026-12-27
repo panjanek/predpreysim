@@ -1,0 +1,9 @@
+{
+  "name": "scent-foragers",
+  "description": "Creatures smell food, prey and predators, as in the original app; food grows in patches with refuges",
+  "food": { "pastureIncome": 0, "items": 60, "patches": 5, "patchRadius": 40 },
+  "hiding": { "mode": "refuges", "refuges": 6, "refugeRadius": 12 },
+  "scent": { "enabled": true },
+  "prey": { "vision": 30 },
+  "predator": { "vision": 40 }
+}

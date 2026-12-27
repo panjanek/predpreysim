@@ -1,0 +1,7 @@
+{
+  "extends": "herding.json",
+  "name": "herding-clones",
+  "description": "Every prey group consists of clones and there is no alarm cue: herds appear in some seeds only",
+  "signals": { "enabled": false },
+  "prey": { "grouping": "clones", "population": 48 }
+}

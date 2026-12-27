@@ -1,0 +1,11 @@
+{
+  "name": "ecosystem-controls",
+  "description": "Is herding in the continuous world real, or are children just born next to their parents?",
+  "recipe": "../recipes/ecosystem.json",
+  "seeds": [1, 2],
+  "variants": {
+    "born-near-parent": {},
+    "born-anywhere": { "ecology.birthRadius": 190 },
+    "limited-food": { "food.pastureIncome": 0, "food.items": 60 }
+  }
+}

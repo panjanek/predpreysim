@@ -18,7 +18,7 @@ public sealed partial class Arena
         }
     }
 
-    private View SensePrey(int i, Span<float> senses, Span<int> found, bool[] heard)
+    private View SensePrey(int i, Span<float> senses, Span<int> found, float[] heard)
     {
         var view = new View();
         var self = _recipe.Prey;
@@ -105,16 +105,16 @@ public sealed partial class Arena
         senses[Senses.NeighbourHeading + 1] = cos / seen;
     }
 
-    private void Hear(int i, Span<float> senses, Span<int> found, bool[] heard)
+    private void Hear(int i, Span<float> senses, Span<int> found, float[] heard)
     {
         float range = _recipe.Signals.Range, loudness = 0, ahead = 0, left = 0;
         int n = Near(X, Y, 0, PredatorStart, X[i], Y[i], range, found);
         for (int k = 0; k < n; k++)
         {
             int j = found[k];
-            if (j == i || !heard[j]) continue;
+            if (j == i || heard[j] <= 0) continue;
             var (dx, dy, distance) = Offset(X[i], Y[i], X[j], Y[j]);
-            float volume = 1 - distance / range, scale = volume / (distance + 1e-3f);
+            float volume = heard[j] * (1 - distance / range), scale = volume / (distance + 1e-3f);
             loudness += volume;
             ahead += scale * (dx * _cos[i] + dy * _sin[i]);
             left += scale * (dy * _cos[i] - dx * _sin[i]);
@@ -152,13 +152,13 @@ public sealed partial class Arena
         Scent!.Advance(Time);
     }
 
-    private bool[] SignalsToHear()
+    private float[] SignalsToHear()
     {
         if (!_handicap.DelayedSignals)
-            return Signalling;
-        _signalHistory ??= [.. Enumerable.Range(0, SignalDelay).Select(_ => new bool[Signalling.Length])];
-        var old = _signalHistory[Time % SignalDelay];
-        _signalHistory[Time % SignalDelay] = (bool[])Signalling.Clone();
+            return Loudness;
+        _loudnessHistory ??= [.. Enumerable.Range(0, SignalDelay).Select(_ => new float[Loudness.Length])];
+        var old = _loudnessHistory[Time % SignalDelay];
+        _loudnessHistory[Time % SignalDelay] = (float[])Loudness.Clone();
         return old;
     }
 

@@ -19,6 +19,7 @@ public static class Command
               --columns a,b,c            metrics to show
           herdsim assay <run folder>     repeat the assays, e.g. with more worlds
               --worlds 256
+              --genomes final            or a checkpoint such as gen-00100, under the rules of that generation
           herdsim render <run folder>    PNG frames of the evolved creatures
               --genomes final            or a checkpoint such as gen-00100
               --out <folder>             default: <run folder>/frames
@@ -57,15 +58,13 @@ public static class Command
 
     public static void Assay(string[] words)
     {
-        var a = new Arguments(words, ["worlds", "threads"], []);
+        var a = new Arguments(words, ["genomes", "worlds", "threads"], []);
         var folder = new RunFolder(a.Single("run folder"));
-        var saved = folder.LoadRecipe();
-        var recipe = new Phases(saved).Final;
-        var genomes = folder.LoadGenomes("final");
-        RunFolder.CheckFit(recipe, genomes);
+        var (which, recipe, genomes) = Evolved(a, folder);
         var results = Assays.Run(recipe, genomes, Math.Max(1, a.Number("worlds", 256)), new ParallelOptions { MaxDegreeOfParallelism = Cores(a) });
-        folder.SaveAssays(results);
-        folder.SaveSummary(Summary.Create(saved, folder.LoadMetrics(), genomes, results, folder.LoadSummary().Seconds));
+        folder.SaveAssays(results, which);
+        if (which == RunFolder.FinalGenomes)
+            folder.SaveSummary(Summary.Create(folder.LoadRecipe(), folder.LoadMetrics(), genomes, results, folder.LoadSummary().Seconds));
         ReportText.Assays(results);
     }
 
@@ -84,11 +83,7 @@ public static class Command
     {
         var a = new Arguments(words, ["genomes", "out", "steps", "every", "size", "world"], []);
         var folder = new RunFolder(a.Single("run folder"));
-        string which = a.Text("genomes") ?? "final";
-        var phases = new Phases(folder.LoadRecipe());
-        var recipe = which.StartsWith("gen-") && int.TryParse(which[4..], out int generation) ? phases.At(generation) : phases.Final;
-        var genomes = folder.LoadGenomes(which);
-        RunFolder.CheckFit(recipe, genomes);
+        var (which, recipe, genomes) = Evolved(a, folder);
         string output = a.Text("out") ?? Path.Combine(folder.Location, "frames");
         int frames = FrameRenderer.Render(recipe, genomes, output,
             a.Number("steps", recipe.World.Steps), Math.Max(1, a.Number("every", 2)), Math.Clamp(a.Number("size", 720), 100, 4000), a.Number("world", 1));
@@ -102,6 +97,17 @@ public static class Command
         var recipe = RecipeLoader.Load(a.Single("recipe file"), a.Settings());
         _ = new Phases(recipe);
         Console.WriteLine(RecipeLoader.ToJson(recipe));
+    }
+
+    /// <summary>The genomes chosen with --genomes and the rules they lived under.</summary>
+    private static (string Which, Recipe Recipe, Genomes Genomes) Evolved(Arguments a, RunFolder folder)
+    {
+        string which = a.Text("genomes") ?? RunFolder.FinalGenomes;
+        var phases = new Phases(folder.LoadRecipe());
+        var recipe = RunFolder.CheckpointGeneration(which) is { } generation ? phases.At(generation) : phases.Final;
+        var genomes = folder.LoadGenomes(which);
+        RunFolder.CheckFit(recipe, genomes);
+        return (which, recipe, genomes);
     }
 
     private static Batch BatchFor(Arguments a) =>

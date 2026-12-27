@@ -157,6 +157,27 @@ public class ArenaTests
     }
 
     [Test]
+    public void Settling_prey_can_be_caught_until_the_settling_time_is_over()
+    {
+        var recipe = Still(("hiding.mode", "anywhere"), ("hiding.settlingSteps", 10), ("attack.confusion", 0));
+        bool Survives(int stepsBeforeAttack)
+        {
+            var arena = new Arena(recipe, new Cast(new RuleBrain(), new RuleBrain(), [Motionless()], [null]), 1);
+            Make.Put(arena, 0, 100, 100);
+            for (int i = 0; i < stepsBeforeAttack; i++)
+            {
+                Make.Put(arena, arena.PredatorStart, 300, 300);
+                arena.Step();
+            }
+            Assert.That(arena.Tally[Count.PreyIncome], Is.Zero, "settling prey earn nothing");
+            Make.Put(arena, arena.PredatorStart, 100, 100);
+            arena.Step();
+            return arena.PreyAlive == 1;
+        }
+        Assert.That((Survives(9), Survives(10)), Is.EqualTo((false, true)));
+    }
+
+    [Test]
     public void Only_prey_inside_a_refuge_can_hide_there()
     {
         var recipe = Still(("hiding.mode", "refuges"), ("hiding.refuges", 1));
@@ -176,7 +197,56 @@ public class ArenaTests
         Make.Put(arena, 1, 300, 300);
         Make.Put(arena, arena.PredatorStart, 100 + arena_vision - 5, 100);
         arena.Step();
-        Assert.That((arena.Signalling[0], arena.Signalling[1]), Is.EqualTo((true, false)));
+        Assert.That((arena.Loudness[0], arena.Loudness[1]), Is.EqualTo((1f, 0f)));
+    }
+
+    [Test]
+    public void Prey_born_without_the_cue_stay_silent_unless_they_call_on_purpose()
+    {
+        int signalling = 0, calls = 0;
+        const int rounds = 400;
+        for (ulong seed = 0; seed < rounds; seed++)
+        {
+            var recipe = Still(("signals.enabled", true), ("signals.involuntaryShare", 0.25), ("signals.voluntary", true), ("attack.killRadius", 0));
+            var arena = new Arena(recipe, new Cast(new RuleBrain(), new RuleBrain(), [new float[new RuleBrain().GenomeSize]], [null]), seed);
+            for (int step = 0; step < 3; step++)
+            {
+                Make.Put(arena, 0, 100, 100);
+                Make.Put(arena, arena.PredatorStart, 120, 100);
+                arena.Step();
+            }
+            signalling += (int)arena.Loudness[0];
+            Assert.That(arena.Tally[Count.SignalsThreatened], Is.EqualTo(3 * arena.Loudness[0]), "the same prey has the cue for life");
+            calls += (int)arena.Tally[Count.CallsThreatened];
+        }
+        Assert.That((double)signalling / rounds, Is.EqualTo(0.25).Within(0.07));
+        Assert.That(calls, Is.Zero, "an involuntary signal is not a deliberate call");
+    }
+
+    [TestCase(false, 0)]
+    [TestCase(true, 0.5)]
+    public void Graded_calls_have_a_loudness_between_silent_and_full(bool graded, double expected)
+    {
+        var recipe = Still(("signals.enabled", true), ("signals.voluntary", true), ("signals.graded", graded), ("signals.cost", 0.1), ("food.pastureIncome", 0), ("food.items", 1), ("prey.moveCost", 0));
+        var arena = new Arena(recipe, new Cast(new RuleBrain(), new RuleBrain(), [new float[new RuleBrain().GenomeSize]], []), 1);
+        arena.Step();
+        Assert.That(arena.Loudness[0], Is.EqualTo(expected), "the brain's output is 0, halfway between silent and full and below the threshold of on/off calls");
+        Assert.That(arena.Fitness[0], Is.EqualTo(-0.1 * expected).Within(1e-6), "loudness sets the cost");
+    }
+
+    [Test]
+    public void Calm_prey_call_as_loudly_as_their_voice_allows()
+    {
+        var recipe = Still(("signals.enabled", true), ("signals.involuntary", 0), ("signals.voluntary", true), ("signals.graded", true), ("signals.calmVoice", 0.2), ("signals.cost", 0.1), ("attack.killRadius", 0), ("food.pastureIncome", 0), ("food.items", 1), ("prey.moveCost", 0));
+        var arena = new Arena(recipe, new Cast(new RuleBrain(), new RuleBrain(), [new float[new RuleBrain().GenomeSize]], [null]), 1);
+        Make.Put(arena, 0, 100, 100);
+        Make.Put(arena, arena.PredatorStart, 120, 100);
+        arena.Step();
+        Assert.That(arena.Loudness[0], Is.EqualTo(0.5f), "a predator is in view");
+        Make.Put(arena, arena.PredatorStart, 400, 400);
+        arena.Step();
+        Assert.That(arena.Loudness[0], Is.EqualTo(0.1f).Within(1e-6), "nothing is in view");
+        Assert.That(arena.Fitness[0], Is.EqualTo(-0.1).Within(1e-6), "a muted call costs as much as a loud one");
     }
 
     private const float arena_vision = 60;
@@ -190,7 +260,7 @@ public class ArenaTests
             Make.Put(arena, 0, 100, 100, heading);
             Make.Put(arena, arena.PredatorStart, 130, 100);
             arena.Step();
-            return arena.Signalling[0];
+            return arena.Loudness[0] > 0;
         }
         Assert.That(Seen(0), Is.True, "straight ahead");
         Assert.That(Seen(MathF.PI), Is.False, "behind");

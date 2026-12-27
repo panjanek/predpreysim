@@ -1,7 +1,7 @@
 {
   "name": "alarm-handover",
   "description": "Do deliberate alarm calls evolve more easily if an involuntary cue comes first and then fades out?",
-  "recipe": "../recipes/alarm-calls.json",
+  "recipe": "../recipes/alarm-calls-fading-cue.json",
   "seeds": [1, 2, 3, 4, 5, 6],
   "variants": {
     "cue-fades-out": {},

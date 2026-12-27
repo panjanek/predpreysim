@@ -12,7 +12,7 @@ public static class FrameRenderer
     private const int Margin = 16, Top = 58, Bottom = 40;
     private const int KillMarkSteps = 20;
 
-    private sealed record Creature(float X, float Y, float Heading, bool Prey, bool Hidden, bool Signalling);
+    private sealed record Creature(float X, float Y, float Heading, bool Prey, bool Hidden, float Loudness);
     private sealed record Frame(int Step, int Prey, int Predators, List<Creature> Creatures, List<(float X, float Y)> Items, List<(float X, float Y)> Kills);
 
     public static int Render(Recipe recipe, Genomes genomes, string folder, int steps, int every, int size, int world)
@@ -45,7 +45,7 @@ public static class FrameRenderer
             if (t % every == 0)
                 frames.Add(new Frame(t, arena.PreyAlive, arena.PredatorsAlive,
                     [.. Enumerable.Range(0, arena.Slots).Where(i => arena.Alive[i])
-                        .Select(i => new Creature(arena.X[i], arena.Y[i], arena.Heading[i], i < arena.PredatorStart, arena.Hidden[i], arena.Signalling[i]))],
+                        .Select(i => new Creature(arena.X[i], arena.Y[i], arena.Heading[i], i < arena.PredatorStart, arena.Hidden[i], arena.Loudness[i]))],
                     [.. Enumerable.Range(0, recipe.Food.Items).Select(i => (arena.ItemX[i], arena.ItemY[i]))],
                     [.. kills.Where(k => t - k.Step < KillMarkSteps).Select(k => (k.X, k.Y))]));
             arena.Step();
@@ -82,9 +82,11 @@ public static class FrameRenderer
                 canvas.DrawLine(p.X - 4, p.Y - 4, p.X + 4, p.Y + 4, mark);
                 canvas.DrawLine(p.X - 4, p.Y + 4, p.X + 4, p.Y - 4, mark);
             }
-        using (var ring = Drawing.Stroke(Drawing.Blue.WithAlpha(110), 1.2f))
-            foreach (var c in frame.Creatures.Where(c => c.Signalling))
-                canvas.DrawCircle(At(c.X, c.Y), 9, ring);
+        foreach (var c in frame.Creatures.Where(c => c.Loudness > 0.05f))
+        {
+            using var ring = Drawing.Stroke(Drawing.Blue.WithAlpha((byte)(110 * c.Loudness)), 1.2f);
+            canvas.DrawCircle(At(c.X, c.Y), 9, ring);
+        }
         foreach (var c in frame.Creatures)
             Arrow(canvas, At(c.X, c.Y), c.Heading, c.Prey ? 5.5f : 9, c.Prey ? Drawing.Blue : Drawing.Orange, c.Hidden);
         canvas.Restore();

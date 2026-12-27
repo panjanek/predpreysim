@@ -41,6 +41,11 @@ public class CommandTests
         Assert.That(loaded.LoadSummary().BlindDensityShare, Is.Not.Null.And.Not.EqualTo(before.BlindDensityShare), "the summary follows the new assays");
         Assert.That(File.Exists(Path.Combine(run, "report.png")) && File.Exists(Path.Combine(results, "comparison.png")));
 
+        var final = loaded.LoadSummary();
+        Command.Assay([run, "--worlds", "4", "--genomes", "gen-00003"]);
+        Assert.That(File.Exists(Path.Combine(run, "assays-gen-00003.csv")));
+        Assert.That(loaded.LoadSummary().BlindDensityShare, Is.EqualTo(final.BlindDensityShare), "a checkpoint does not change the run's summary");
+
         Command.Render([run, "--steps", "20", "--every", "5", "--size", "201"]);
         var frames = Directory.GetFiles(Path.Combine(run, "frames"));
         Assert.That(frames, Has.Length.EqualTo(4));

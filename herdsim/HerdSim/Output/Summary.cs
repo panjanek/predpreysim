@@ -16,12 +16,20 @@ public sealed class Summary
     /// </summary>
     public const double HerdingDrop = 0.75;
 
+    /// <summary>
+    /// Deliberate calls count as alarm calls when prey make them at least this often while a predator is in view,
+    /// this many times as often as otherwise, and die more when they cannot hear them or hear them late.
+    /// </summary>
+    public const double AlarmRate = 0.03, AlarmContrast = 5;
+
     public string Name { get; set; } = "";
     public int Seed { get; set; }
     public int Generations { get; set; }
     public double Seconds { get; set; }
     public bool Herding { get; set; }
     public bool Clustered { get; set; }
+    /// <summary>Whether deliberate alarm calls work without any help from the rules. Missing if prey cannot call on purpose.</summary>
+    public bool? AlarmCalls { get; set; }
     /// <summary>Prey density when prey cannot see each other, as a share of the normal density. Missing without assays.</summary>
     public double? BlindDensityShare { get; set; }
     /// <summary>Average metrics over the first and last fifth of the run.</summary>
@@ -44,6 +52,10 @@ public sealed class Summary
         double? Density(string assay) => assays.FirstOrDefault(a => a.Name == assay)?.Total.Ratio(Count.PreyDensity, Count.PreySamples);
         double? share = Density(Evolution.Assays.PreyBlind) / Density(Evolution.Assays.Unchanged);
         if (share is { } value && !double.IsFinite(value)) share = null;
+        // Undefined ratios (nobody died) have no JSON form and carry no information.
+        var outcomes = assays.Where(a => a.Name != Evolution.Assays.Unchanged && double.IsFinite(a.HazardRatio) && double.IsFinite(a.Low) && double.IsFinite(a.High))
+            .ToDictionary(a => a.Name, a => new Outcome(
+                Math.Round(a.HazardRatio, 3), Math.Round(a.Low, 3), Math.Round(a.High, 3), Math.Round(a.Total.Ratio(Count.Kills, Count.PredatorsAtStart), 3)));
         return new Summary
         {
             Name = recipe.Name,
@@ -52,16 +64,24 @@ public sealed class Summary
             Seconds = Math.Round(seconds, 1),
             Clustered = end["preyDensity"] >= ClusteredDensity,
             Herding = end["preyDensity"] >= ClusteredDensity && (share ?? 0) < HerdingDrop,
+            AlarmCalls = HasAlarmCalls(new Phases(recipe).Final.Signals, end, outcomes),
             BlindDensityShare = share is { } known ? Math.Round(known, 3) : null,
             Start = Average(0),
             End = end,
-            // Undefined ratios (nobody died) have no JSON form and carry no information.
-            Assays = assays.Where(a => a.Name != Evolution.Assays.Unchanged && double.IsFinite(a.HazardRatio) && double.IsFinite(a.Low) && double.IsFinite(a.High))
-                .ToDictionary(a => a.Name, a => new Outcome(
-                    Math.Round(a.HazardRatio, 3), Math.Round(a.Low, 3), Math.Round(a.High, 3), Math.Round(a.Total.Ratio(Count.Kills, Count.PredatorsAtStart), 3))),
+            Assays = outcomes,
             PreyGenes = AverageGenes(Brain.Create(recipe.Prey), genomes.Prey),
             PredatorGenes = AverageGenes(Brain.Create(recipe.Predator), genomes.Predators),
         };
+    }
+
+    private static bool? HasAlarmCalls(SignalRecipe final, Dictionary<string, double> end, Dictionary<string, Outcome> assays)
+    {
+        if (!final.Enabled || !final.Voluntary) return null;
+        bool unaided = final.CalmVoice >= 1 && (final.Involuntary <= 0 || final.InvoluntaryShare <= 0);
+        double threatened = end.GetValueOrDefault("callThreatened"), calm = end.GetValueOrDefault("callCalm");
+        bool Protects(string assay) => assays.TryGetValue(assay, out var outcome) && outcome.Low > 1;
+        return unaided && threatened >= AlarmRate && threatened > AlarmContrast * calm
+            && Protects(Evolution.Assays.Deaf) && Protects(Evolution.Assays.DelayedSignals);
     }
 
     private static Dictionary<string, double>? AverageGenes(IBrain brain, float[][] genomes) =>

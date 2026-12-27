@@ -7,7 +7,7 @@ public enum Count
     PreyIncome, Encirclement, EncirclementSamples,
     PreySamples, PreyDensity, PreySpacing, PreyAlignment, HerdSize,
     PredatorSamples, PredatorDensity,
-    Threatened, SignalsThreatened, HidingThreatened, Calm, SignalsCalm, HidingCalm,
+    Threatened, SignalsThreatened, CallsThreatened, HidingThreatened, Calm, SignalsCalm, CallsCalm, HidingCalm,
 }
 
 /// <summary>Running totals from one or many worlds. Columns turn them into averages.</summary>
@@ -46,8 +46,10 @@ public sealed class Tally
         new("predatorDensity", "predators within 60 units of a predator, relative to random placement", t => t.Ratio(Count.PredatorDensity, Count.PredatorSamples)),
         new("sharedHunts", "share of kills with a second predator nearby", t => t.Ratio(Count.SharedHunts, Count.Kills)),
         new("encirclement", "angular spread of predators around a kill (0 = same side, 1 = all around)", t => t.Ratio(Count.Encirclement, Count.EncirclementSamples)),
-        new("signalThreatened", "share of steps signalling while a predator is in view", t => t.Ratio(Count.SignalsThreatened, Count.Threatened)),
-        new("signalCalm", "share of steps signalling otherwise", t => t.Ratio(Count.SignalsCalm, Count.Calm)),
+        new("signalThreatened", "average loudness of all signals while a predator is in view (0 to 1)", t => t.Ratio(Count.SignalsThreatened, Count.Threatened)),
+        new("signalCalm", "average loudness of all signals otherwise", t => t.Ratio(Count.SignalsCalm, Count.Calm)),
+        new("callThreatened", "average effort put into deliberate calls while a predator is in view (0 to 1)", t => t.Ratio(Count.CallsThreatened, Count.Threatened)),
+        new("callCalm", "average effort put into deliberate calls otherwise, even if muted by signals.calmVoice", t => t.Ratio(Count.CallsCalm, Count.Calm)),
         new("hidingThreatened", "share of steps hiding while a predator is in view", t => t.Ratio(Count.HidingThreatened, Count.Threatened)),
         new("hidingCalm", "share of steps hiding otherwise", t => t.Ratio(Count.HidingCalm, Count.Calm)),
         new("preyAlive", "average number of living prey per world", t => t.Ratio(Count.PreySteps, Count.StepsRun)),

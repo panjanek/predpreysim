@@ -13,7 +13,7 @@ public sealed record AssayResult(string Name, Tally Total, double HazardRatio, d
 /// </summary>
 public static class Assays
 {
-    public const string Unchanged = "unchanged", PreyBlind = "preyBlindToEachOther", PackPrefix = "packOf";
+    public const string Unchanged = "unchanged", PreyBlind = "preyBlindToEachOther", Deaf = "deaf", DelayedSignals = "delayedSignals", PackPrefix = "packOf";
 
     public static List<AssayResult> Run(Recipe recipe, Genomes genomes, int worlds, ParallelOptions parallel)
     {
@@ -37,8 +37,8 @@ public static class Assays
             Assay("predatorsBlindToEachOther", new Handicap { PredatorsBlindToEachOther = true });
         if (recipe.Signals.Enabled)
         {
-            Assay("deaf", new Handicap { Deaf = true });
-            Assay("delayedSignals", new Handicap { DelayedSignals = true });
+            Assay(Deaf, new Handicap { Deaf = true });
+            Assay(DelayedSignals, new Handicap { DelayedSignals = true });
         }
         Assay("noPredators", predators: 0);
         if (recipe.Evolution.Mode == EvolutionMode.Continuous)

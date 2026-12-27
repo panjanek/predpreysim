@@ -39,8 +39,13 @@ public sealed partial class Arena
     private Rng _rng;
 
     private readonly float[] _cos, _sin, _nextHeading, _nextSpeed, _fastMemory, _slowMemory;
-    private readonly bool[] _nextSignal, _nextHidden;
-    private bool[][]? _signalHistory;
+    private readonly float[] _nextLoudness;
+    private readonly bool[] _nextHidden;
+    /// <summary>Prey born with the involuntary signal.</summary>
+    private readonly bool[] _involuntary;
+    /// <summary>Steps a prey has kept still in order to hide.</summary>
+    private readonly int[] _still;
+    private float[][]? _loudnessHistory;
 
     public int PreySlots { get; }
     public int PredatorStart { get; }
@@ -58,7 +63,8 @@ public sealed partial class Arena
     public int[] Busy { get; }
     public bool[] Alive { get; }
     public bool[] Hidden { get; }
-    public bool[] Signalling { get; }
+    /// <summary>How loudly each prey signals, from 0 (silent) to 1.</summary>
+    public float[] Loudness { get; }
     public float[]?[] Genomes { get; }
     public float[] ItemX { get; }
     public float[] ItemY { get; }
@@ -87,11 +93,12 @@ public sealed partial class Arena
         Y = Filled(padded, float.NaN);
         (Heading, Fitness, Energy) = (new float[padded], new float[padded], new float[padded]);
         (Age, Busy) = (new int[padded], new int[padded]);
-        (Alive, Hidden, Signalling) = (new bool[padded], new bool[padded], new bool[padded]);
+        (Alive, Hidden, Loudness) = (new bool[padded], new bool[padded], new float[padded]);
         Genomes = new float[padded][];
         (_cos, _sin, _nextHeading, _nextSpeed) = (new float[padded], new float[padded], new float[padded], new float[padded]);
         (_fastMemory, _slowMemory) = (new float[padded], new float[padded]);
-        (_nextSignal, _nextHidden) = (new bool[padded], new bool[padded]);
+        (_nextLoudness, _nextHidden, _involuntary) = (new float[padded], new bool[padded], new bool[padded]);
+        _still = new int[padded];
         ItemX = Filled(RoundUp(recipe.Food.Items), float.NaN);
         ItemY = Filled(RoundUp(recipe.Food.Items), float.NaN);
         _foundCapacity = Math.Max(padded, ItemX.Length) + 8;
@@ -163,8 +170,9 @@ public sealed partial class Arena
         Alive[slot] = true;
         Genomes[slot] = genome;
         (X[slot], Y[slot], Heading[slot]) = (x, y, _rng.Range(-MathF.PI, MathF.PI));
-        (Fitness[slot], Energy[slot], Age[slot], Busy[slot]) = (0, energy, 0, 0);
-        (Hidden[slot], Signalling[slot]) = (false, false);
+        (Fitness[slot], Energy[slot], Age[slot], Busy[slot], _still[slot]) = (0, energy, 0, 0, 0);
+        (Hidden[slot], Loudness[slot]) = (false, 0);
+        _involuntary[slot] = _recipe.Signals.InvoluntaryShare >= 1 || _rng.Chance(_recipe.Signals.InvoluntaryShare);
         // Different starting moods let clones take different roles.
         (_fastMemory[slot], _slowMemory[slot]) = (_rng.Range(-1, 1), _rng.Range(-1, 1));
         if (IsPrey(slot)) PreyAlive++; else PredatorsAlive++;
@@ -173,7 +181,7 @@ public sealed partial class Arena
     private void Leave(int slot)
     {
         Alive[slot] = false;
-        Signalling[slot] = Hidden[slot] = false;
+        (Hidden[slot], Loudness[slot]) = (false, 0);
         X[slot] = Y[slot] = float.NaN;
         if (IsPrey(slot)) PreyAlive--; else PredatorsAlive--;
     }
@@ -192,7 +200,7 @@ public sealed partial class Arena
         for (int i = 0; i < Slots; i++)
             if (Alive[i])
                 (_sin[i], _cos[i]) = MathF.SinCos(Heading[i]);
-        bool[] heard = SignalsToHear();
+        float[] heard = SignalsToHear();
 
         for (int i = 0; i < Slots; i++)
         {
@@ -229,24 +237,33 @@ public sealed partial class Arena
         bool hidden = false;
         if (prey)
         {
-            hidden = throttle < HidingThrottle && _recipe.Hiding.Mode switch
+            bool hiding = throttle < HidingThrottle && _recipe.Hiding.Mode switch
             {
                 HidingMode.Anywhere => true,
                 HidingMode.Refuges => view.InRefuge,
                 _ => false,
             };
-            if (hidden)
+            if (hiding)
+            {
+                hidden = _still[i]++ >= _recipe.Hiding.SettlingSteps;
                 throttle = 0;
+            }
             else
+            {
+                _still[i] = 0;
                 Earn(i, _recipe.Food.PastureIncome);
+            }
 
             var signals = _recipe.Signals;
-            bool signal = signals.Enabled
-                && ((view.Threatened && _rng.Chance(signals.Involuntary)) || (signals.Voluntary && actions[Actions.Signal] > signals.Threshold));
-            if (signal)
-                Gain(i, -signals.Cost);
-            _nextSignal[i] = signal;
-            CountBehaviour(view.Threatened, signal, hidden);
+            bool cue = signals.Enabled && view.Threatened && _involuntary[i] && _rng.Chance(signals.Involuntary);
+            float call = !signals.Enabled || !signals.Voluntary ? 0
+                : signals.Graded ? (actions[Actions.Signal] + 1) / 2
+                : actions[Actions.Signal] > signals.Threshold ? 1 : 0;
+            float effort = cue ? 1 : call;
+            float loudness = cue || view.Threatened ? effort : effort * signals.CalmVoice;
+            Gain(i, -signals.Cost * effort);
+            _nextLoudness[i] = loudness;
+            CountBehaviour(view.Threatened, loudness, call, hidden);
         }
         _nextHidden[i] = hidden;
         _nextHeading[i] = Heading[i] + actions[Actions.Turn] * species.MaxTurn;
@@ -271,7 +288,7 @@ public sealed partial class Arena
             Heading[i] = heading;
             var (sin, cos) = MathF.SinCos(heading);
             Place(i, X[i] + cos * _nextSpeed[i], Y[i] + sin * _nextSpeed[i]);
-            Signalling[i] = _nextSignal[i];
+            Loudness[i] = _nextLoudness[i];
             Hidden[i] = _nextHidden[i];
         }
     }

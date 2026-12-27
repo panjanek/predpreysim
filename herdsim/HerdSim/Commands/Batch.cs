@@ -64,7 +64,7 @@ public sealed class Batch(int cores, int? jobs, bool overwrite)
         Genomes genomes;
         using (var metrics = folder.OpenMetrics())
             genomes = Experiment.Run(job.Recipe, new Recorder(this, folder, metrics), parallel);
-        folder.SaveGenomes("final", genomes);
+        folder.SaveGenomes(RunFolder.FinalGenomes, genomes);
 
         var final = new Phases(job.Recipe).Final;
         var assays = job.Recipe.Output.AssayWorlds > 0 ? Assays.Run(final, genomes, job.Recipe.Output.AssayWorlds, parallel) : [];
@@ -72,7 +72,7 @@ public sealed class Batch(int cores, int? jobs, bool overwrite)
         var summary = Summary.Create(job.Recipe, folder.LoadMetrics(), genomes, assays, clock.Elapsed.TotalSeconds);
         folder.SaveSummary(summary);
         Say($"  {job.Label,-40} density {summary.End["preyDensity"],6:F2}  herd {summary.End["herdSize"],5:F1}  hazard {summary.End["hazard"],6:F3}  "
-            + $"{(summary.Herding ? "HERDS" : summary.Clustered ? "clustered, but not by herding" : "no herd")}  ({clock.Elapsed.TotalSeconds:F0} s)");
+            + $"{(summary.Herding ? "HERDS" : summary.Clustered ? "clustered, but not by herding" : "no herd")}{(summary.AlarmCalls == true ? ", ALARM CALLS" : "")}  ({clock.Elapsed.TotalSeconds:F0} s)");
     }
 
     private void Say(string text)

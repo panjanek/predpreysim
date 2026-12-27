@@ -7,10 +7,11 @@ public sealed partial class Arena
     /// <summary>Prey closer than this belong to the same herd.</summary>
     private const float HerdLink = 20;
 
-    private void CountBehaviour(bool threatened, bool signalling, bool hiding)
+    private void CountBehaviour(bool threatened, float loudness, float call, bool hiding)
     {
         Tally[threatened ? Count.Threatened : Count.Calm]++;
-        if (signalling) Tally[threatened ? Count.SignalsThreatened : Count.SignalsCalm]++;
+        Tally[threatened ? Count.SignalsThreatened : Count.SignalsCalm] += loudness;
+        Tally[threatened ? Count.CallsThreatened : Count.CallsCalm] += call;
         if (hiding) Tally[threatened ? Count.HidingThreatened : Count.HidingCalm]++;
     }
 

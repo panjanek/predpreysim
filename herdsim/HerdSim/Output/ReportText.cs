@@ -39,6 +39,8 @@ public static class ReportText
         }
         Console.WriteLine($"\nHerding: {(summary.Herding ? "yes" : "no")}. Prey density {summary.End["preyDensity"]:F1} in the last fifth of the run"
             + (summary.BlindDensityShare is { } share ? $"; blind to each other, prey keep {share:P0} of their density." : "."));
+        if (summary.AlarmCalls is { } alarm)
+            Console.WriteLine($"Deliberate alarm calls: {(alarm ? "yes" : "no")}. In the last fifth prey called {summary.End["callThreatened"]:P1} of the time with a predator in view, {summary.End["callCalm"]:P1} otherwise.");
         PrintGenes("Prey", summary.PreyGenes);
         PrintGenes("Predator", summary.PredatorGenes);
         string chart = Path.Combine(folder.Location, "report.png");
@@ -53,9 +55,11 @@ public static class ReportText
         var groups = runs.GroupBy(r => r.Summary.Name).ToList();
 
         Console.WriteLine("Average of the last fifth of each run. Mean over seeds, then the values per seed.\n");
-        var table = new List<string[]> { new[] { "variant", "herding", "clustered" }.Concat(show).Append("preyDensity per seed").ToArray() };
+        bool calls = runs.Any(r => r.Summary.AlarmCalls is not null);
+        var table = new List<string[]> { (string[])["variant", "herding", "clustered", .. calls ? new[] { "alarm calls" } : [], .. show, "preyDensity per seed"] };
         foreach (var g in groups)
             table.Add([g.Key, $"{g.Count(r => r.Summary.Herding)}/{g.Count()}", $"{g.Count(r => r.Summary.Clustered)}/{g.Count()}",
+                .. calls ? new[] { $"{g.Count(r => r.Summary.AlarmCalls == true)}/{g.Count()}" } : [],
                 .. show.Select(c => $"{g.Average(r => r.Summary.End[c]):F3}"),
                 string.Join(' ', g.OrderBy(r => r.Summary.Seed).Select(r => $"{r.Summary.End["preyDensity"]:F1}"))]);
         Print(table);
@@ -94,7 +98,7 @@ public static class ReportText
     {
         if (columns is null)
             return [.. Usual,
-                .. recipe.Signals is { Enabled: true, Voluntary: true } ? new[] { "signalThreatened", "signalCalm" } : [],
+                .. recipe.Signals is { Enabled: true, Voluntary: true } ? new[] { "callThreatened", "callCalm" } : [],
                 .. recipe.Hiding.Mode != HidingMode.None ? new[] { "hidingThreatened", "hidingCalm" } : [],
                 .. recipe.Evolution.Mode == EvolutionMode.Continuous ? new[] { "preyAlive", "predatorsAlive", "newcomers" } : []];
         var unknown = columns.Except(known).ToList();

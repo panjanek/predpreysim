@@ -29,7 +29,7 @@ into a video.
 | `run <recipe.json>` | Evolves one recipe, for one or several `--seeds`. `--set name=value` changes a single setting. |
 | `sweep <sweep.json>` | Evolves many variants of a recipe, each with several seeds, side by side. |
 | `report <folder>` | Table and PNG chart: one run over time, or a comparison of every run in the folder. |
-| `assay <run>` | Repeats the assays (below) with more worlds, for tighter intervals. |
+| `assay <run>` | Repeats the assays (below) with more worlds, for tighter intervals; `--genomes gen-00100` tests an earlier generation. |
 | `render <run>` | PNG frames of the evolved creatures; `--genomes gen-00100` shows an earlier generation. |
 | `check <recipe.json>` | Validates a recipe and prints it with every setting filled in. |
 
@@ -51,9 +51,11 @@ are errors, and a recipe can build on another one:
 
 `check` prints the complete list of settings; [Recipe.cs](HerdSim/Recipes/Recipe.cs) explains each one. The sections:
 
-- `world`, `food`, `hiding`: size, edges, grazing or food items (optionally in patches), refuges
+- `world`, `food`, `hiding`: size, edges, grazing or food items (optionally in patches), hiding anywhere or in refuges,
+  time needed to settle
 - `attack`: confusion by crowds, handling time after a kill, bonus for helpers or for attacking from several sides
-- `signals`: an alarm cue that is involuntary, deliberate, or both
+- `signals`: an alarm that is involuntary, deliberate, or both; range, cost, on/off or graded loudness, and how loud a
+  call can be while no predator is in view
 - `scent`: smell of food, prey and predators
 - `prey`, `predator`: numbers, bodies, senses, brain (`neural` or `rules`), and grouping: whether creatures in one
   world are `unrelated`, `families` or `clones`
@@ -76,7 +78,7 @@ A sweep names a base recipe, seeds, `variants` (named sets of settings) and `var
 
 | File | Content |
 |---|---|
-| `summary.json` | Start and end averages, herding verdict, assay results. Read this first. |
+| `summary.json` | Start and end averages, verdicts on herding and alarm calls, assay results. Read this first. |
 | `metrics.csv` | One row per generation. |
 | `assays.csv` | All metrics for every assay. |
 | `recipe.json` | The complete recipe including the seed. Running it again gives identical results on the same machine. |
@@ -87,11 +89,14 @@ give. Prey count as clustered when it averages 3 or more over the last fifth of 
 only if the density also falls below 75% once they cannot see each other; otherwise a food patch or births beside the
 parent may bring them together.
 
+Deliberate calls count as alarm calls only if all of this holds: over the last fifth of the generations prey call at least
+3% of the time with a predator in view, and more than five times as often as otherwise; both deaf prey and prey that hear
+calls late die more (95% interval above 1); and by then the rules neither trigger calls nor mute false alarms.
+
 **Assays** rerun the evolved creatures with one thing changed (prey that cannot see each other, deaf prey, signals
 delayed by 150 steps, fewer or more predators) from the same starting positions, and compare the prey's death rate.
 They show whether a behaviour really protects, which density alone cannot. Continuous worlds first settle for four
-epochs. Judge results by several seeds: single
-runs vary a lot.
+epochs. Judge results by several seeds: single runs vary a lot.
 
 ## Findings so far
 
@@ -132,11 +137,37 @@ stay just as dense: children are simply born beside their parents. With births a
 **Clones are not enough on their own** (`recipes/herding-clones.json`, 3 seeds): without the cue 1 of 3 herds, or 2 of 3 if
 bodies can overlap; with the cue 3 of 3.
 
-**Deliberate alarm calls are possible but rare** (`sweeps/alarm-handover.json`, 6 seeds each). Prey first have an
-involuntary cue, which fades out by generation 250. In 1 of 6 seeds clones then kept calling on purpose until the end:
-in 44% of the steps with a predator in view and 0.5% of the others. These calls protect: deaf prey die 1.5 times as
-often (95% interval 1.3 to 1.7), prey that hear the calls 150 steps late 2.1 times (1.8 to 2.4). Without the cue at the
-start it happened in 0 of 6 seeds. One success is too few to say that the cue helps.
+**Deliberate alarm calls evolve from random genes in 14 of 20 runs** of `alarm-calls.json`. Clones graze in the open, see
+only what is in front of them and can hide anywhere. In those 14 runs they call in 17-93% of the steps with a
+predator in view and in 0-6% of the others. Deaf prey die 1.1 to 6.3 times as often (median 3.2), and in 12 of the 14
+runs they hide less than prey that hear. No rule triggers the calls, but the rules help at the start: up to
+generation 80 calls made without a predator in view are silent, and by generation 120 this help is gone. The last 40
+generations are judged.
+
+`sweeps/alarm-calls-causes.json`, 10 seeds per variant (20-29). The recipe was chosen by looking at these seeds, so the
+two long-life variants were repeated on 10 new ones (30-39):
+
+| Variant | Working alarms | On new seeds | Deaf prey die, where alarms work |
+|---|---|---|---|
+| `alarm-calls.json` (long life) | 7 of 10 | 7 of 10 | 1.1-6.3 times as often |
+| No muting at the start | 3 of 10 | 4 of 10 | 1.2-2.9 |
+| Short life | 5 of 10 | | 1.4-2.4 |
+| Short life, no muting | 3 of 10 | | 1.3-1.5 |
+| Short life, graded loudness | 5 of 10 | | 1.2-3.7 |
+| Short life, graded, no muting | 1 of 10 | | 1.4 |
+| Short life, graded, neural brain | 2 of 10 | | 1.2-1.3 |
+| Short life, calls impossible | 0 of 10 | | |
+
+- Muting false alarms at first helps: 24 of 40 runs against 11 of 40 without it, over the three pairs above. For the long
+  life alone, 14 of 20 against 7 of 20 could still be chance (p = 0.06).
+- Where alarms evolved in the long life, prey die about half as often as where they did not (0.20 against 0.36 per
+  1000 steps), but they do not eat more: hiding costs grazing time. That may be why some runs stay silent.
+- The brain matters. The rule brain has one gene that links seeing a predator to calling; the neural brain has to
+  build that link, and rarely does.
+- Whether long life or graded loudness makes alarms more frequent is not settled by these numbers.
+- In smaller trials with 7-8 seeds, separate islands, a larger population and more hunters did not clearly help.
+- An older approach, an involuntary cue that fades out (`sweeps/alarm-handover.json`, neural brain), left working calls
+  in 1 of 6 seeds, and in 0 of 6 without the cue.
 
 ## Code
 

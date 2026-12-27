@@ -61,6 +61,8 @@ public sealed class HidingRecipe
     public HidingMode Mode { get; set; } = HidingMode.None;
     public int Refuges { get; set; } = 0;
     public float RefugeRadius { get; set; } = 12;
+    /// <summary>How long prey must keep still before they are hidden. Meanwhile they earn nothing and can be caught.</summary>
+    public int SettlingSteps { get; set; } = 0;
 }
 
 public sealed class AttackRecipe
@@ -87,10 +89,22 @@ public sealed class SignalRecipe
     public bool Enabled { get; set; } = false;
     /// <summary>Chance per step that a prey seeing a predator signals whether it wants to or not.</summary>
     public float Involuntary { get; set; } = 1;
+    /// <summary>Share of prey born with the involuntary signal. The others warn nobody unless they signal on purpose.</summary>
+    public float InvoluntaryShare { get; set; } = 1;
     /// <summary>Whether the brain can also signal on its own.</summary>
     public bool Voluntary { get; set; } = false;
+    /// <summary>Whether deliberate calls vary smoothly in loudness. Otherwise they are fully on or off.</summary>
+    public bool Graded { get; set; } = false;
+    /// <summary>
+    /// Loudness of a deliberate call made while no predator is in view, as a share of one made while seeing a predator.
+    /// At 0 only a frightened prey has a voice, which gives others something worth listening to. The effort costs the same
+    /// either way, so calling for no reason never pays. Raise it to 1 by schedule to leave the silence to the brain.
+    /// </summary>
+    public float CalmVoice { get; set; } = 1;
+    /// <summary>Brain output needed for an on/off call, from -1 to 1. Graded calls ignore it.</summary>
     public float Threshold { get; set; } = 0.3f;
     public float Range { get; set; } = 120;
+    /// <summary>Energy per step of a full signal, even one muted by <see cref="CalmVoice"/>.</summary>
     public float Cost { get; set; } = 0;
 }
 

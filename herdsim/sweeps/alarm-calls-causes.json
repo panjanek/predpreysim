@@ -1,0 +1,17 @@
+{
+  "name": "alarm-calls-causes",
+  "description": "What do deliberate alarm calls need, and what are they worth?",
+  "recipe": "../recipes/alarm-calls.json",
+  "seeds": [20, 21, 22, 23, 24, 25, 26, 27, 28, 29],
+  "variants": {
+    "long-life": {},
+    "long-life-full-voice": { "signals.calmVoice": 1, "schedule": [] },
+    // Three times shorter lives, with more generations to make up for it.
+    "short-life": { "world.steps": 700, "evolution.generations": 300 },
+    "short-life-full-voice": { "world.steps": 700, "evolution.generations": 300, "signals.calmVoice": 1, "schedule": [] },
+    "short-life-graded": { "world.steps": 700, "evolution.generations": 300, "signals.graded": true },
+    "short-life-graded-full-voice": { "world.steps": 700, "evolution.generations": 300, "signals.graded": true, "signals.calmVoice": 1, "schedule": [] },
+    "short-life-graded-neural": { "world.steps": 700, "evolution.generations": 300, "signals.graded": true, "prey.brain": "neural" },
+    "short-life-no-calls": { "world.steps": 700, "evolution.generations": 300, "signals.graded": true, "signals.voluntary": false }
+  }
+}

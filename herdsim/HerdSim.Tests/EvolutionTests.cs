@@ -23,6 +23,22 @@ public class EvolutionTests
     private static Recipe Small(params (string, System.Text.Json.Nodes.JsonNode?)[] settings) => Make.Recipe(
         [("world.steps", 150), ("prey.count", 16), ("prey.population", 32), ("predator.population", 16), ("evolution.worlds", 8), ("evolution.generations", 4), .. settings]);
 
+    [TestCase(0.3, 0.01, 1.1, 1.1, 1, true)]
+    [TestCase(0.02, 0.001, 1.1, 1.1, 1, false)] // hardly ever call
+    [TestCase(0.3, 0.1, 1.1, 1.1, 1, false)] // too many false alarms
+    [TestCase(0.3, 0.01, 0.9, 1.1, 1, false)] // not proven to need the calls
+    [TestCase(0.3, 0.01, 1.1, 0.9, 1, false)] // not proven to need them in time
+    [TestCase(0.3, 0.01, 1.1, 1.1, 0.5, false)] // the rules still mute false alarms
+    public void Calls_count_as_alarms_only_if_targeted_useful_and_unaided(double threatened, double calm, double deafLow, double delayedLow, double calmVoice, bool alarm)
+    {
+        var recipe = Make.Recipe(("prey.scripted", 32), ("predator.scripted", 3), ("signals.enabled", true), ("signals.involuntary", 0), ("signals.voluntary", true), ("signals.calmVoice", calmVoice));
+        var metrics = Tally.Columns.ToDictionary(c => c.Name, _ => new[] { 1.0 });
+        (metrics["generation"], metrics["callThreatened"], metrics["callCalm"]) = ([0], [threatened], [calm]);
+        AssayResult Raises(string assay, double low) => new(assay, new Tally(), low + 0.1, low, low + 0.2);
+        var summary = Summary.Create(recipe, metrics, new Genomes([], []), [Raises(Assays.Deaf, deafLow), Raises(Assays.DelayedSignals, delayedLow)], 0);
+        Assert.That(summary.AlarmCalls, Is.EqualTo(alarm));
+    }
+
     [TestCase("generational")]
     [TestCase("continuous")]
     public void Results_do_not_depend_on_the_number_of_threads(string mode)

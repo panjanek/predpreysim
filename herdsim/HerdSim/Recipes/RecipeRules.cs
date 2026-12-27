@@ -13,8 +13,11 @@ public static class RecipeRules
         Check(r.Prey.Count > 0, "prey.count must be positive.");
         Check(r.Food.PastureIncome > 0 || r.Food.Items > 0, "prey have nothing to eat: set food.pastureIncome or food.items.");
         Check(r.Hiding.Mode != HidingMode.Refuges || r.Hiding.Refuges > 0, "hiding.mode is refuges but hiding.refuges is 0.");
+        Check(r.Hiding.SettlingSteps >= 0, "hiding.settlingSteps cannot be negative.");
         Check(r.Attack.SoloSuccess is >= 0 and <= 1, "attack.soloSuccess must be between 0 and 1.");
         Check(r.Signals.Involuntary is >= 0 and <= 1, "signals.involuntary must be between 0 and 1.");
+        Check(r.Signals.InvoluntaryShare is >= 0 and <= 1, "signals.involuntaryShare must be between 0 and 1.");
+        Check(r.Signals.CalmVoice is >= 0 and <= 1, "signals.calmVoice must be between 0 and 1.");
         Check(r.Scent.Cells >= 4, "scent.cells must be at least 4.");
         Check(r.Scent.Persistence is >= 0 and <= 1 && r.Scent.Spread is >= 0 and <= 1, "scent.persistence and scent.spread must be between 0 and 1.");
         Check(r.Evolution.Generations > 0 && r.Evolution.Worlds > 0, "evolution.generations and evolution.worlds must be positive.");

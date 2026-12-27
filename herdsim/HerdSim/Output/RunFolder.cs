@@ -15,7 +15,8 @@ namespace HerdSim.Output;
 public sealed class RunFolder(string path)
 {
     private const string RecipeFile = "recipe.json", MetricsFile = "metrics.csv", AssaysFile = "assays.csv", SummaryFile = "summary.json";
-    private const string GenomeMagic = "HERDSIM1";
+    private const string GenomeMagic = "HERDSIM1", CheckpointPrefix = "gen-";
+    public const string FinalGenomes = "final";
 
     public string Location { get; } = path;
 
@@ -35,6 +36,8 @@ public sealed class RunFolder(string path)
     {
         foreach (string name in new[] { RecipeFile, MetricsFile, AssaysFile, SummaryFile })
             File.Delete(Path.Combine(path, name));
+        foreach (string file in Directory.EnumerateFiles(path, $"assays-{CheckpointPrefix}*.csv").ToList())
+            File.Delete(file);
         string genomes = Path.Combine(path, "genomes");
         if (Directory.Exists(genomes))
             foreach (string file in Directory.EnumerateFiles(genomes, "*.bin").ToList())
@@ -61,13 +64,14 @@ public sealed class RunFolder(string path)
 
     public Dictionary<string, double[]> LoadMetrics() => LoadColumns(At(MetricsFile));
 
-    public void SaveAssays(IEnumerable<AssayResult> results)
+    /// <summary>Assays of the final genomes go to assays.csv, those of a checkpoint to a file of their own.</summary>
+    public void SaveAssays(IEnumerable<AssayResult> results, string genomes = FinalGenomes)
     {
         var text = new StringBuilder("assay,hazardRatio,low,high,").AppendJoin(',', Tally.Columns.Select(c => c.Name)).AppendLine();
         foreach (var r in results)
             text.Append(r.Name).Append(',').AppendJoin(',', new[] { r.HazardRatio, r.Low, r.High }.Select(Number)).Append(',')
                 .AppendJoin(',', Tally.Columns.Select(c => Number(c.Value(r.Total)))).AppendLine();
-        File.WriteAllText(At(AssaysFile), text.ToString());
+        File.WriteAllText(At(genomes == FinalGenomes ? AssaysFile : $"assays-{genomes}.csv"), text.ToString());
     }
 
     public void SaveSummary(Summary summary) =>
@@ -123,7 +127,10 @@ public sealed class RunFolder(string path)
             throw new UserError("The saved genomes do not match the brains in recipe.json.");
     }
 
-    public static string CheckpointName(int generation) => $"gen-{generation:D5}";
+    public static string CheckpointName(int generation) => $"{CheckpointPrefix}{generation:D5}";
+
+    public static int? CheckpointGeneration(string name) =>
+        name.StartsWith(CheckpointPrefix) && int.TryParse(name[CheckpointPrefix.Length..], out int generation) ? generation : null;
 
     public static Dictionary<string, double[]> LoadColumns(string file)
     {

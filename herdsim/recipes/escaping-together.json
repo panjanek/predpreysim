@@ -1,0 +1,19 @@
+{
+  "name": "escaping-together",
+  "description": "Unrelated prey graze with their head down and often miss a predator; will they run when their neighbours run?",
+  "world": { "steps": 700 },
+  "attack": { "confusion": 0, "handlingSteps": 40 },
+  // No signals of any kind: prey only see each other move.
+  "vigilance": { "headDown": 0.8 },
+  "prey": {
+    "population": 192, "hiddenNeurons": 16, "seesNeighbourMotion": true, "tracksMotion": true,
+    "neighbourVision": 100, "maxTurn": 0.3, "moveCost": 0.002
+  },
+  // Scripted predators sprint at the nearest prey until they are exhausted.
+  "predator": {
+    "count": 2, "scripted": 2, "speed": 1.4, "vision": 100,
+    "sprintSteps": 60, "recoverySteps": 200, "cruise": 0.4
+  },
+  "evolution": { "generations": 200 },
+  "output": { "assayWorlds": 128 }
+}

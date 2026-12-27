@@ -39,6 +39,46 @@ public class EvolutionTests
         Assert.That(summary.AlarmCalls, Is.EqualTo(alarm));
     }
 
+    private static Summary Judge(Recipe recipe, (string Name, double Value)[] end, params (string Name, double Low, double High, double Kills)[] assays)
+    {
+        var metrics = Tally.Columns.ToDictionary(c => c.Name, _ => new[] { 1.0 });
+        metrics["generation"] = [0];
+        foreach (var (name, value) in end) metrics[name] = [value];
+        return Summary.Create(recipe, metrics, new Genomes([], []),
+            [.. assays.Select(a => new AssayResult(a.Name, new Tally { [Count.Kills] = a.Kills, [Count.PredatorsAtStart] = 1 }, (a.Low + a.High) / 2, a.Low, a.High))], 0);
+    }
+
+    [TestCase(0.2, 0.05, 1.1, true)]
+    [TestCase(0.06, 0.05, 1.1, false)] // warned prey are as calm as others
+    [TestCase(0.2, 0.05, 0.9, false)] // not proven to need their neighbours' movement
+    public void Prey_escape_together_only_if_they_run_on_a_hint_and_need_it(double warned, double unaware, double delayedLow, bool together)
+    {
+        Summary With(bool seesMotion) => Judge(Make.Recipe(("prey.seesNeighbourMotion", seesMotion)), [("paceWarned", warned), ("paceUnaware", unaware)], (Assays.DelayedMotion, delayedLow, 2, 1));
+        Assert.That(With(true).EscapeTogether, Is.EqualTo(together));
+        Assert.That(With(false).EscapeTogether, Is.Null, "nothing to see, nothing to judge");
+    }
+
+    [TestCase(0.2, 0.7, 0.5, true)]
+    [TestCase(0.6, 0.7, 0.5, false)] // charges from afar
+    [TestCase(0.01, 0.7, 0.5, false)] // waits for prey to come
+    [TestCase(0.2, 0.7, 1.1, false)] // not proven to need stealth
+    public void Predators_stalk_only_if_they_creep_then_charge_and_need_stealth(double middle, double close, double noticedHigh, bool stalking)
+    {
+        Summary With(double visibility) => Judge(Make.Recipe(("vigilance.stillVisibility", visibility)), [("huntPaceMiddle", middle), ("huntPaceClose", close)], (Assays.AlwaysNoticed, 0.1, noticedHigh, 1));
+        Assert.That(With(0.1).Stalking, Is.EqualTo(stalking));
+        Assert.That(With(1).Stalking, Is.Null);
+    }
+
+    [TestCase(0.9, 0.3, 4, true)]
+    [TestCase(1.1, 0.3, 4, false)] // do as well without seeing each other
+    [TestCase(0.9, 0.1, 4, false)] // a lone hunter catches more
+    [TestCase(0.9, 0.3, 1, null)] // hunts alone
+    public void Predators_hunt_as_a_pack_only_if_they_need_each_other_and_gain(double blindHigh, double perHead, int count, bool? pack)
+    {
+        var summary = Judge(Make.Recipe(("predator.count", count), ("predator.population", 48)), [], (Assays.PredatorsBlind, 0.1, blindHigh, 1), ("packOf1", 1, 1, 0.2), ("packOf4", 1, 1, perHead));
+        Assert.That(summary.PackHunting, Is.EqualTo(pack));
+    }
+
     [TestCase("generational")]
     [TestCase("continuous")]
     public void Results_do_not_depend_on_the_number_of_threads(string mode)
@@ -155,5 +195,14 @@ public class EvolutionTests
         else
             Assert.That(results.Keys, Has.None.StartsWith(Assays.PackPrefix), "the number of predators is not fixed");
         Assert.That(results.Keys, Does.Contain("deaf").And.Contain("delayedSignals"));
+    }
+
+    [Test]
+    public void Assays_test_every_new_sense_a_recipe_uses_and_no_other()
+    {
+        string[] Names(Recipe recipe) => [.. Assays.Run(recipe, Experiment.Run(recipe, new Log(), Make.Threads), 4, Make.Threads).Select(r => r.Name)];
+        string[] special = [Assays.PreyBlindToMotion, Assays.DelayedMotion, Assays.TargetMotionUnseen, Assays.AlwaysNoticed];
+        Assert.That(Names(Small(("evolution.generations", 1))).Intersect(special), Is.Empty);
+        Assert.That(Names(Small(("evolution.generations", 1), ("prey.seesNeighbourMotion", true), ("predator.tracksMotion", true), ("vigilance.stillVisibility", 0.5))).Intersect(special), Is.EqualTo(special));
     }
 }

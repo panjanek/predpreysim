@@ -251,6 +251,184 @@ public class ArenaTests
 
     private const float arena_vision = 60;
 
+    /// <summary>Whether the prey at slot 0 sees a predator, read off the involuntary cue.</summary>
+    private static bool Notices(Arena arena) => arena.Loudness[0] > 0;
+
+    [TestCase(1, 12, true)] // at full speed it is seen from as far as anything else
+    [TestCase(1, 62, false)]
+    [TestCase(-1, 12, true)]
+    [TestCase(-1, 18, false)] // motionless: a quarter of the usual distance
+    public void Slow_predators_are_noticed_late(float throttle, float distance, bool noticed)
+    {
+        var recipe = Make.Recipe(("prey.speed", 0), ("predator.speed", 0), ("signals.enabled", true), ("vigilance.stillVisibility", 0.25), ("attack.killRadius", 0));
+        var genome = new float[new RuleBrain().GenomeSize];
+        genome[new RuleBrain().GeneNames.ToList().IndexOf("speedBase")] = 10 * throttle;
+        var arena = new Arena(recipe, new Cast(new RuleBrain(), new RuleBrain(), [null], [genome]), 1);
+        Make.Put(arena, 0, 100, 100);
+        Make.Put(arena, arena.PredatorStart, 100 + distance, 100);
+        arena.Step(); // the predator's pace shows from its first move on
+        arena.Step();
+        Assert.That(arena.Pace[arena.PredatorStart], Is.EqualTo((throttle + 1) / 2).Within(1e-3));
+        Assert.That(Notices(arena), Is.EqualTo(noticed));
+    }
+
+    [Test]
+    public void Without_stealth_a_motionless_predator_is_noticed_at_full_distance()
+    {
+        bool Seen(Handicap handicap)
+        {
+            var recipe = Still(("signals.enabled", true), ("vigilance.stillVisibility", 0.25), ("attack.killRadius", 0));
+            var arena = new Arena(recipe, new Cast(new RuleBrain(), new RuleBrain(), [null], [Motionless()]), 1, handicap);
+            Make.Put(arena, 0, 100, 100);
+            Make.Put(arena, arena.PredatorStart, 150, 100);
+            arena.Step();
+            return Notices(arena);
+        }
+        Assert.That((Seen(default), Seen(new Handicap { AlwaysNoticed = true })), Is.EqualTo((false, true)));
+    }
+
+    [TestCase(-10, 0.25)] // slow prey miss a predator for the chosen share of the time
+    [TestCase(10, 1)] // running prey keep their head up
+    public void Grazing_prey_have_their_head_down_part_of_the_time(float speedGene, double expected)
+    {
+        var recipe = Still(("signals.enabled", true), ("vigilance.headDown", 0.75), ("attack.killRadius", 0));
+        var genome = Motionless();
+        genome[new RuleBrain().GeneNames.ToList().IndexOf("speedBase")] = speedGene;
+        int noticed = 0, switches = 0;
+        const int steps = 40000;
+        var arena = new Arena(recipe, new Cast(new RuleBrain(), new RuleBrain(), [genome], [null]), 1);
+        bool before = false;
+        for (int t = 0; t < steps; t++)
+        {
+            Make.Put(arena, 0, 100, 100);
+            Make.Put(arena, arena.PredatorStart, 120, 100);
+            arena.Step();
+            if (Notices(arena)) noticed++;
+            if (Notices(arena) != before) switches++;
+            before = Notices(arena);
+        }
+        Assert.That((double)noticed / steps, Is.EqualTo(expected).Within(0.03));
+        Assert.That(switches, Is.LessThanOrEqualTo(steps / recipe.Vigilance.BoutSteps + 1), "the head stays up or down for a whole bout");
+    }
+
+    [Test]
+    public void Sprinting_tires_and_rest_restores()
+    {
+        var recipe = Make.Recipe(("predator.sprintSteps", 10), ("predator.recoverySteps", 40), ("predator.cruise", 0.4), ("attack.killRadius", 0));
+        var brain = new RuleBrain(motionSenses: true);
+        var genome = new float[brain.GenomeSize];
+        int speed = brain.GeneNames.ToList().IndexOf("speedBase");
+        genome[speed] = 10;
+        var arena = new Arena(recipe, new Cast(new RuleBrain(), brain, [], [genome]), 1);
+        int hunter = arena.PredatorStart;
+        double Average(int steps) => Enumerable.Range(0, steps).Average(_ => { arena.Step(); return (double)arena.Pace[hunter]; });
+
+        Assert.That(Average(10), Is.EqualTo(1).Within(0.01), "a full sprint");
+        // Every other step restores a fortieth of the stamina, which pays for a quarter of a sprint step in the next.
+        Assert.That(Average(200), Is.EqualTo(0.4 + 0.6 * 0.25 / 2).Within(0.01), "trying to sprint while exhausted");
+        genome[speed] = -10;
+        Average(40);
+        Assert.That(arena.Stamina[hunter], Is.EqualTo(1).Within(1e-4));
+        genome[speed] = 10;
+        Assert.That(Average(10), Is.EqualTo(1).Within(0.01), "fresh again");
+    }
+
+    [Test]
+    public void Tough_prey_need_several_bites_and_heal()
+    {
+        var recipe = Still(("attack.confusion", 0), ("attack.bites", 3), ("attack.healingSteps", 90), ("attack.failedAttackSteps", 0));
+        var arena = Make.Scripted(recipe, 1, 1);
+        void Bite()
+        {
+            Make.Put(arena, 0, 100, 100);
+            Make.Put(arena, arena.PredatorStart, 100, 100);
+            arena.Step();
+        }
+        Bite();
+        Assert.That(arena.Health[0], Is.EqualTo(2f / 3).Within(1e-5));
+        Make.Put(arena, arena.PredatorStart, 300, 300);
+        for (int t = 0; t < 30; t++) arena.Step();
+        Assert.That(arena.Health[0], Is.EqualTo(1).Within(1e-5), "healed a third in a third of the time");
+        for (int bite = 0; bite < 3; bite++)
+        {
+            Assert.That(arena.PreyAlive, Is.EqualTo(1));
+            Bite();
+        }
+        // Three bites in a row leave the little it healed in between.
+        Assert.That(arena.PreyAlive, Is.EqualTo(1));
+        Bite();
+        Assert.That(arena.PreyAlive, Is.Zero);
+        Assert.That((arena.Tally[Count.Attacks], arena.Tally[Count.Kills]), Is.EqualTo((5d, 1d)));
+    }
+
+    [Test]
+    public void Several_predators_can_kill_tough_prey_in_one_step()
+    {
+        var arena = Make.Scripted(Still(("attack.confusion", 0), ("attack.bites", 3)), 1, 3);
+        for (int i = 0; i < 3; i++) Make.Put(arena, arena.PredatorStart + i, 100, 100);
+        Make.Put(arena, 0, 100, 100);
+        arena.Step();
+        Assert.That(arena.PreyAlive, Is.Zero);
+    }
+
+    [Test]
+    public void Prey_near_a_neighbour_that_sees_a_predator_count_as_warned()
+    {
+        var arena = Make.Scripted(Still(("attack.killRadius", 0)), 3, 1);
+        Make.Put(arena, arena.PredatorStart, 100, 100);
+        Make.Put(arena, 0, 150, 100); // sees it
+        Make.Put(arena, 1, 180, 100); // too far to see it, but close to the first
+        Make.Put(arena, 2, 300, 300);
+        arena.Step();
+        Assert.That((arena.Tally[Count.Threatened], arena.Tally[Count.Warned], arena.Tally[Count.Unaware]), Is.EqualTo((1d, 1d, 1d)));
+        Assert.That(Metric(arena.Tally, "paceThreatened"), Is.EqualTo(1), "scripted prey flee at full speed");
+        Assert.That(Metric(arena.Tally, "paceWarned"), Is.EqualTo(0.6).Within(1e-6), "and ignore their neighbours");
+    }
+
+    [Test]
+    public void Prey_see_how_fast_neighbours_move_unless_handicapped()
+    {
+        // This prey runs only when a neighbour moves; the scripted neighbour always does.
+        float PaceAfter(int steps, Handicap handicap)
+        {
+            var recipe = Make.Recipe(("prey.seesNeighbourMotion", true), ("prey.scriptedPace", 1), ("prey.speed", 0));
+            var brain = new RuleBrain(motionSenses: true);
+            var genome = new float[brain.GenomeSize];
+            genome[brain.GeneNames.ToList().IndexOf("speedBase")] = -5;
+            genome[brain.GeneNames.ToList().IndexOf("speedNeighbourMotion")] = 20;
+            var arena = new Arena(recipe, new Cast(brain, brain, [null, genome], []), 1, handicap);
+            Make.Put(arena, 0, 100, 100);
+            Make.Put(arena, 1, 110, 100);
+            for (int t = 0; t < steps; t++) arena.Step();
+            return arena.Pace[1];
+        }
+        Assert.That(PaceAfter(3, default), Is.GreaterThan(0.99));
+        Assert.That(PaceAfter(3, new Handicap { PreyBlindToMotion = true }), Is.LessThan(0.01));
+        Assert.That(PaceAfter(100, new Handicap { DelayedMotion = true }), Is.LessThan(0.01));
+        Assert.That(PaceAfter(160, new Handicap { DelayedMotion = true }), Is.GreaterThan(0.99));
+    }
+
+    [Test]
+    public void A_predator_can_aim_ahead_of_moving_prey_unless_handicapped()
+    {
+        // The prey crosses to the left, straight ahead of the predator; trackLead turns towards where it is going.
+        float Turn(Handicap handicap)
+        {
+            var recipe = Make.Recipe(("predator.tracksMotion", true), ("prey.fieldOfView", 10), ("attack.killRadius", 0));
+            var brain = new RuleBrain(motionSenses: true);
+            var genome = new float[brain.GenomeSize];
+            genome[brain.GeneNames.ToList().IndexOf("trackLead")] = 1;
+            var arena = new Arena(recipe, new Cast(new RuleBrain(), brain, [null], [genome]), 1, handicap);
+            arena.Step();
+            Make.Put(arena, 0, 140, 100, MathF.PI / 2);
+            Make.Put(arena, arena.PredatorStart, 100, 100);
+            arena.Step();
+            return arena.Heading[arena.PredatorStart];
+        }
+        Assert.That(Turn(default), Is.GreaterThan(0.1));
+        Assert.That(Turn(new Handicap { PredatorsBlindToTargetMotion = true }), Is.Zero.Within(1e-6));
+    }
+
     [Test]
     public void Prey_cannot_see_predators_outside_their_field_of_view()
     {

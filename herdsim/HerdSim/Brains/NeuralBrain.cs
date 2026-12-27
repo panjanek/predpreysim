@@ -5,13 +5,17 @@ using HerdSim.Simulation;
 
 namespace HerdSim.Brains;
 
-/// <summary>One hidden layer with tanh. Two of the outputs feed back as memory.</summary>
-public sealed class NeuralBrain(int hidden) : IBrain
+/// <summary>
+/// One hidden layer with tanh. Two of the outputs feed back as memory. A symmetric brain also thinks about the mirror image
+/// of what it senses and averages both answers, so whatever it does on the left it does mirrored on the right.
+/// </summary>
+/// <param name="hidden">Neurons in the hidden layer, a multiple of 8.</param>
+/// <param name="inputs">How many of the senses it receives, a multiple of 8.</param>
+public sealed class NeuralBrain(int hidden, int inputs = Senses.BasicCount, bool symmetric = false) : IBrain
 {
-    private const int In = Senses.Count;
     private const int Out = Actions.Count;
 
-    public int GenomeSize => hidden * In + Out * (hidden + 1);
+    public int GenomeSize => hidden * inputs + Out * (hidden + 1);
 
     public IReadOnlyList<string>? GeneNames => null;
 
@@ -23,8 +27,19 @@ public sealed class NeuralBrain(int hidden) : IBrain
         return genome;
     }
 
-    [SkipLocalsInit]
     public void Think(ReadOnlySpan<float> genome, ReadOnlySpan<float> senses, Span<float> actions)
+    {
+        Respond(genome, senses, actions);
+        if (!symmetric) return;
+        Span<float> mirrored = stackalloc float[inputs], other = stackalloc float[Out];
+        Senses.Mirror(senses, mirrored);
+        Respond(genome, mirrored, other);
+        for (int o = 0; o < Out; o++)
+            actions[o] = (actions[o] + (o == Actions.Turn ? -other[o] : other[o])) / 2;
+    }
+
+    [SkipLocalsInit]
+    private void Respond(ReadOnlySpan<float> genome, ReadOnlySpan<float> senses, Span<float> actions)
     {
         Span<float> layer = stackalloc float[hidden];
         ref float g = ref MemoryMarshal.GetReference(genome);
@@ -34,14 +49,14 @@ public sealed class NeuralBrain(int hidden) : IBrain
         for (int n = 0; n < hidden; n++)
         {
             var sum = Vector256<float>.Zero;
-            for (int i = 0; i < In; i += 8)
-                sum = Vector256.FusedMultiplyAdd(Vector256.LoadUnsafe(ref g, (nuint)(n * In + i)), Vector256.LoadUnsafe(ref s, (nuint)i), sum);
+            for (int i = 0; i < inputs; i += 8)
+                sum = Vector256.FusedMultiplyAdd(Vector256.LoadUnsafe(ref g, (nuint)(n * inputs + i)), Vector256.LoadUnsafe(ref s, (nuint)i), sum);
             layer[n] = Vector256.Sum(sum);
         }
         for (int n = 0; n < hidden; n += 8)
             Tanh(Vector256.LoadUnsafe(ref h, (nuint)n)).StoreUnsafe(ref h, (nuint)n);
 
-        int at = hidden * In;
+        int at = hidden * inputs;
         for (int o = 0; o < Out; o++, at += hidden + 1)
         {
             var sum = Vector256<float>.Zero;
@@ -57,10 +72,10 @@ public sealed class NeuralBrain(int hidden) : IBrain
         for (int n = 0; n < hidden; n++)
         {
             if (!rng.Chance(0.5f)) continue;
-            other.Slice(n * In, In).CopyTo(child.Slice(n * In, In));
+            other.Slice(n * inputs, inputs).CopyTo(child.Slice(n * inputs, inputs));
             for (int o = 0; o < Out; o++)
             {
-                int weight = hidden * In + o * (hidden + 1) + n;
+                int weight = hidden * inputs + o * (hidden + 1) + n;
                 child[weight] = other[weight];
             }
         }

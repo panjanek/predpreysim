@@ -13,7 +13,11 @@ public sealed record AssayResult(string Name, Tally Total, double HazardRatio, d
 /// </summary>
 public static class Assays
 {
-    public const string Unchanged = "unchanged", PreyBlind = "preyBlindToEachOther", Deaf = "deaf", DelayedSignals = "delayedSignals", PackPrefix = "packOf";
+    public const string Unchanged = "unchanged", PreyBlind = "preyBlindToEachOther", PredatorsBlind = "predatorsBlindToEachOther",
+        Deaf = "deaf", DelayedSignals = "delayedSignals", PreyBlindToMotion = "preyBlindToMotion", DelayedMotion = "delayedMotion",
+        TargetMotionUnseen = "targetMotionUnseen", AlwaysNoticed = "alwaysNoticed", PackPrefix = "packOf";
+
+    public static readonly int[] PackSizes = [1, 2, 4, 6];
 
     public static List<AssayResult> Run(Recipe recipe, Genomes genomes, int worlds, ParallelOptions parallel)
     {
@@ -34,16 +38,25 @@ public static class Assays
         Assay(Unchanged);
         Assay(PreyBlind, new Handicap { PreyBlindToEachOther = true });
         if (recipe.Predator.Count > 1)
-            Assay("predatorsBlindToEachOther", new Handicap { PredatorsBlindToEachOther = true });
+            Assay(PredatorsBlind, new Handicap { PredatorsBlindToEachOther = true });
         if (recipe.Signals.Enabled)
         {
             Assay(Deaf, new Handicap { Deaf = true });
             Assay(DelayedSignals, new Handicap { DelayedSignals = true });
         }
+        if (recipe.Prey.SeesNeighbourMotion && recipe.Prey.Count > recipe.Prey.Scripted)
+        {
+            Assay(PreyBlindToMotion, new Handicap { PreyBlindToMotion = true });
+            Assay(DelayedMotion, new Handicap { DelayedMotion = true });
+        }
+        if (recipe.Predator.TracksMotion && recipe.Predator.Count > recipe.Predator.Scripted)
+            Assay(TargetMotionUnseen, new Handicap { PredatorsBlindToTargetMotion = true });
+        if (recipe.Vigilance.StillVisibility < 1)
+            Assay(AlwaysNoticed, new Handicap { AlwaysNoticed = true });
         Assay("noPredators", predators: 0);
         if (recipe.Evolution.Mode == EvolutionMode.Continuous)
             return results; // births and deaths change the number of predators anyway
-        foreach (int pack in new[] { 1, 2, 4, 6 })
+        foreach (int pack in PackSizes)
             Assay($"{PackPrefix}{pack}", predators: pack);
         return results;
     }

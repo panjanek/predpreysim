@@ -88,6 +88,24 @@ public class CommandTests
     }
 
     [Test]
+    public void Reports_judge_only_behaviours_that_a_recipe_leaves_room_for()
+    {
+        var (folder, recipe) = Prepare();
+        string results = Path.Combine(folder, "out");
+        Command.Run([recipe, "--out", Path.Combine(results, "plain"), "--set", "predator.count=1", "--set", "predator.population=4"]);
+        Command.Run([recipe, "--out", Path.Combine(results, "rich"), "--set", "prey.seesNeighbourMotion=true", "--set", "vigilance.stillVisibility=0.5",
+            "--set", "vigilance.headDown=0.5", "--set", "predator.tracksMotion=true", "--set", "predator.symmetric=true", "--set", "predator.sprintSteps=20", "--set", "attack.bites=2"]);
+        foreach (var run in RunFolder.Find(results))
+        {
+            Command.Report([run.Location]);
+            var summary = run.LoadSummary();
+            var verdicts = new[] { summary.EscapeTogether, summary.Stalking, summary.PackHunting };
+            Assert.That(verdicts, run.Location.Contains("rich") ? Has.None.Null : Is.All.Null);
+        }
+        Command.Report([results]);
+    }
+
+    [Test]
     public void Genomes_survive_saving_including_an_empty_species()
     {
         var folder = new RunFolder(Make.TemporaryFolder());

@@ -1,0 +1,13 @@
+{
+  "name": "stalking-causes",
+  "description": "What does a lone predator need to learn stalking?",
+  "recipe": "../recipes/stalking.json",
+  "seeds": [61, 62, 63, 64, 65],
+  "variants": {
+    "stalking": {},
+    "brain-not-symmetric": { "predator.symmetric": false },
+    "no-tracking": { "predator.tracksMotion": false },
+    "no-stealth": { "vigilance.stillVisibility": 1 },
+    "never-tires": { "predator.sprintSteps": 0 }
+  }
+}

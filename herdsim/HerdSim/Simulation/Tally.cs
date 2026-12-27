@@ -8,6 +8,8 @@ public enum Count
     PreySamples, PreyDensity, PreySpacing, PreyAlignment, HerdSize,
     PredatorSamples, PredatorDensity,
     Threatened, SignalsThreatened, CallsThreatened, HidingThreatened, Calm, SignalsCalm, CallsCalm, HidingCalm,
+    PaceThreatened, PaceWarned, Warned, PaceUnaware, Unaware,
+    HuntPaceFar, HuntFar, HuntPaceMiddle, HuntMiddle, HuntPaceClose, HuntClose,
 }
 
 /// <summary>Running totals from one or many worlds. Columns turn them into averages.</summary>
@@ -52,6 +54,12 @@ public sealed class Tally
         new("callCalm", "average effort put into deliberate calls otherwise, even if muted by signals.calmVoice", t => t.Ratio(Count.CallsCalm, Count.Calm)),
         new("hidingThreatened", "share of steps hiding while a predator is in view", t => t.Ratio(Count.HidingThreatened, Count.Threatened)),
         new("hidingCalm", "share of steps hiding otherwise", t => t.Ratio(Count.HidingCalm, Count.Calm)),
+        new("paceThreatened", "speed of prey that see a predator, as a share of their top speed", t => t.Ratio(Count.PaceThreatened, Count.Threatened)),
+        new("paceWarned", "speed of prey that see none, but have a neighbour within 40 units that does", t => t.Ratio(Count.PaceWarned, Count.Warned)),
+        new("paceUnaware", "speed of all other prey", t => t.Ratio(Count.PaceUnaware, Count.Unaware)),
+        new("huntPaceFar", "speed of predators whose nearest prey is too far away to see them, as a share of their top speed", t => t.Ratio(Count.HuntPaceFar, Count.HuntFar)),
+        new("huntPaceMiddle", "speed of predators at half to all of the distance at which prey can see them", t => t.Ratio(Count.HuntPaceMiddle, Count.HuntMiddle)),
+        new("huntPaceClose", "speed of predators closer than that", t => t.Ratio(Count.HuntPaceClose, Count.HuntClose)),
         new("preyAlive", "average number of living prey per world", t => t.Ratio(Count.PreySteps, Count.StepsRun)),
         new("predatorsAlive", "average number of living predators per world", t => t.Ratio(Count.PredatorSteps, Count.StepsRun)),
         new("born", "births per world, continuous mode", t => (t[Count.PreyBorn] + t[Count.PredatorsBorn]) / Math.Max(1, t[Count.Worlds])),

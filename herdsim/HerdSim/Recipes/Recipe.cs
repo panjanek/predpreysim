@@ -18,6 +18,7 @@ public sealed class Recipe
     public WorldRecipe World { get; set; } = new();
     public FoodRecipe Food { get; set; } = new();
     public HidingRecipe Hiding { get; set; } = new();
+    public VigilanceRecipe Vigilance { get; set; } = new();
     public AttackRecipe Attack { get; set; } = new();
     public SignalRecipe Signals { get; set; } = new();
     public ScentRecipe Scent { get; set; } = new();
@@ -65,12 +66,31 @@ public sealed class HidingRecipe
     public int SettlingSteps { get; set; } = 0;
 }
 
+/// <summary>What keeps prey from noticing predators.</summary>
+public sealed class VigilanceRecipe
+{
+    /// <summary>
+    /// Share of the time that prey moving slower than half their speed graze with their head down and notice no predator.
+    /// They still see each other.
+    /// </summary>
+    public float HeadDown { get; set; } = 0;
+    /// <summary>Prey raise or lower their head only this often.</summary>
+    public int BoutSteps { get; set; } = 25;
+    /// <summary>Distance at which prey notice a motionless predator, as a share of their vision. Grows to all of it at the predator's full speed.</summary>
+    public float StillVisibility { get; set; } = 1;
+}
+
 public sealed class AttackRecipe
 {
     public float KillRadius { get; set; } = 5;
     /// <summary>Steps a predator needs after a kill before it can attack again.</summary>
     public int HandlingSteps { get; set; } = 80;
+    /// <summary>The same after an attack that does not kill.</summary>
     public int FailedAttackSteps { get; set; } = 15;
+    /// <summary>Successful attacks needed to kill a prey that has no time to heal in between.</summary>
+    public int Bites { get; set; } = 1;
+    /// <summary>Steps until a nearly dead prey is healthy again.</summary>
+    public int HealingSteps { get; set; } = 300;
     /// <summary>Success chance is crowd^-confusion. 0 = no confusion, 1 = one divided by the crowd.</summary>
     public float Confusion { get; set; } = 1;
     public float ConfusionRadius { get; set; } = 30;
@@ -132,6 +152,8 @@ public sealed class SpeciesRecipe
     public int FamilySize { get; set; } = 8;
     public BrainKind Brain { get; set; } = BrainKind.Neural;
     public int HiddenNeurons { get; set; } = 8;
+    /// <summary>Neural brains treat left and right as mirror images, so nothing has to be learned twice. The rule brain always does.</summary>
+    public bool Symmetric { get; set; } = false;
     public float Speed { get; set; } = 1;
     /// <summary>Largest turn per step, in radians.</summary>
     public float MaxTurn { get; set; } = 0.4f;
@@ -140,6 +162,18 @@ public sealed class SpeciesRecipe
     public float FieldOfView { get; set; } = 360;
     /// <summary>Distance at which creatures see their own kind.</summary>
     public float NeighbourVision { get; set; } = 150;
+    /// <summary>Sees how fast its own kind moves, not only where they are and where they head.</summary>
+    public bool SeesNeighbourMotion { get; set; } = false;
+    /// <summary>Follows the nearest target (predators) or threat (prey) with its eyes: exact direction, movement, and whether it comes closer.</summary>
+    public bool TracksMotion { get; set; } = false;
+    /// <summary>Steps at full speed until exhausted. 0 = never tires.</summary>
+    public int SprintSteps { get; set; } = 0;
+    /// <summary>Steps of rest until an exhausted creature is fresh again.</summary>
+    public int RecoverySteps { get; set; } = 300;
+    /// <summary>Share of the top speed that costs no stamina. Exhausted creatures hardly get beyond it.</summary>
+    public float Cruise { get; set; } = 0.5f;
+    /// <summary>Share of the top speed at which scripted creatures move when they neither hunt nor flee.</summary>
+    public float ScriptedPace { get; set; } = 0.6f;
     /// <summary>Energy per step at full speed; grows with the square of speed.</summary>
     public float MoveCost { get; set; } = 0.003f;
     /// <summary>Bodies of the same species push each other apart. 0 lets them overlap.</summary>

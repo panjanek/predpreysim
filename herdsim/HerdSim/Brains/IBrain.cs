@@ -23,8 +23,8 @@ public static class Brain
 {
     public static IBrain Create(SpeciesRecipe species) => species.Brain switch
     {
-        BrainKind.Neural => new NeuralBrain(species.HiddenNeurons),
-        BrainKind.Rules => new RuleBrain(),
+        BrainKind.Neural => new NeuralBrain(species.HiddenNeurons, Senses.CountFor(species), species.Symmetric),
+        BrainKind.Rules => new RuleBrain(motionSenses: Senses.CountFor(species) > Senses.BasicCount),
         _ => throw new ArgumentOutOfRangeException(nameof(species)),
     };
 

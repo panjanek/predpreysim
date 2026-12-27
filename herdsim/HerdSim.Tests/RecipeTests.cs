@@ -22,6 +22,9 @@ public class RecipeTests
     [TestCase("""{ "prey": { "population": 256, "grouping": "clones" } }""", "population is too large")]
     [TestCase("""{ "prey": { "neighbourVision": 300 } }""", "half of world.size")]
     [TestCase("""{ "food": { "pastureIncome": 0 } }""", "nothing to eat")]
+    [TestCase("""{ "vigilance": { "headDown": 1.5 } }""", "vigilance.headDown")]
+    [TestCase("""{ "attack": { "bites": 0 } }""", "attack.bites")]
+    [TestCase("""{ "predator": { "cruise": 1 } }""", "predator.cruise")]
     [TestCase("{ not json", "recipe")]
     public void Mistakes_are_reported_by_name(string json, string expected) =>
         Assert.That(() => RecipeLoader.FromJson(json), Throws.TypeOf<UserError>().With.Message.Contains(expected));
@@ -81,10 +84,12 @@ public class RecipeTests
         Assert.That(phases.Final.Predator.Speed, Is.EqualTo(1.2f));
     }
 
-    [Test]
-    public void The_schedule_cannot_change_what_genomes_mean()
+    [TestCase("prey.hiddenNeurons", "16")]
+    [TestCase("predator.symmetric", "true")]
+    [TestCase("prey.tracksMotion", "true")]
+    public void The_schedule_cannot_change_what_genomes_mean(string setting, string value)
     {
-        var recipe = RecipeLoader.FromJson("""{ "schedule": [ { "generation": 5, "set": { "prey.hiddenNeurons": 16 } } ] }""");
+        var recipe = RecipeLoader.FromJson($$"""{ "schedule": [ { "generation": 5, "set": { "{{setting}}": {{value}} } } ] }""");
         Assert.That(() => new Phases(recipe), Throws.TypeOf<UserError>().With.Message.Contains("must stay fixed"));
     }
 

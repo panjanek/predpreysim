@@ -1,0 +1,23 @@
+{
+  "name": "tough-prey-causes",
+  "description": "What makes predators hunt as a pack?",
+  "recipe": "../recipes/tough-prey.json",
+  "seeds": [61, 62, 63, 64, 65],
+  "variants": {
+    "tough-prey": {},
+    "easy-prey": { "attack.bites": 1 },
+    // Exhausted predators are slower than prey, so only a sprint can succeed.
+    "short-winded": { "predator.cruise": 0.4 },
+    "no-sharing": { "attack.shareRadius": 0 },
+    "unrelated": { "predator.grouping": "unrelated", "predator.population": 64 },
+    // A network cannot learn from prey it never manages to kill, so they get tougher step by step.
+    "neural-step-by-step": {
+      "predator.brain": "neural", "predator.hiddenNeurons": 16, "predator.symmetric": true,
+      "evolution.generations": 300, "attack.bites": 1,
+      "schedule": [
+        { "generation": 80, "set": { "attack.bites": 2 } },
+        { "generation": 140, "set": { "attack.bites": 3 } }
+      ]
+    }
+  }
+}

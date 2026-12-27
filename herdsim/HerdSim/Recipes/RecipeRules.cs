@@ -14,6 +14,9 @@ public static class RecipeRules
         Check(r.Food.PastureIncome > 0 || r.Food.Items > 0, "prey have nothing to eat: set food.pastureIncome or food.items.");
         Check(r.Hiding.Mode != HidingMode.Refuges || r.Hiding.Refuges > 0, "hiding.mode is refuges but hiding.refuges is 0.");
         Check(r.Hiding.SettlingSteps >= 0, "hiding.settlingSteps cannot be negative.");
+        Check(r.Vigilance.HeadDown is >= 0 and <= 1 && r.Vigilance.StillVisibility is >= 0 and <= 1, "vigilance.headDown and vigilance.stillVisibility must be between 0 and 1.");
+        Check(r.Vigilance.BoutSteps > 0, "vigilance.boutSteps must be positive.");
+        Check(r.Attack.Bites > 0 && r.Attack.HealingSteps > 0, "attack.bites and attack.healingSteps must be positive.");
         Check(r.Attack.SoloSuccess is >= 0 and <= 1, "attack.soloSuccess must be between 0 and 1.");
         Check(r.Signals.Involuntary is >= 0 and <= 1, "signals.involuntary must be between 0 and 1.");
         Check(r.Signals.InvoluntaryShare is >= 0 and <= 1, "signals.involuntaryShare must be between 0 and 1.");
@@ -53,6 +56,9 @@ public static class RecipeRules
         Check(s.HiddenNeurons > 0 && s.HiddenNeurons % 8 == 0, "hiddenNeurons must be a multiple of 8.");
         Check(s.FieldOfView is > 0 and <= 360, "fieldOfView must be between 0 and 360 degrees.");
         Check(s.Vision > 0 && s.NeighbourVision > 0, "vision and neighbourVision must be positive.");
+        Check(s.SprintSteps >= 0 && s.RecoverySteps > 0, "sprintSteps cannot be negative and recoverySteps must be positive.");
+        Check(s.Cruise is >= 0 and < 1, "cruise must be at least 0 and below 1.");
+        Check(s.ScriptedPace is >= 0 and <= 1, "scriptedPace must be between 0 and 1.");
         Check(s.FamilySize > 0, "familySize must be positive.");
         if (r.Evolution.Mode != EvolutionMode.Generational || s.Count <= s.Scripted || r.Evolution.Islands <= 0)
             return;

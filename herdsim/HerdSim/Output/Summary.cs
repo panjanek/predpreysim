@@ -16,12 +16,6 @@ public sealed class Summary
     /// </summary>
     public const double HerdingDrop = 0.75;
 
-    /// <summary>
-    /// Deliberate calls count as alarm calls when prey make them at least this often while a predator is in view,
-    /// this many times as often as otherwise, and die more when they cannot hear them or hear them late.
-    /// </summary>
-    public const double AlarmRate = 0.03, AlarmContrast = 5;
-
     public string Name { get; set; } = "";
     public int Seed { get; set; }
     public int Generations { get; set; }
@@ -30,6 +24,12 @@ public sealed class Summary
     public bool Clustered { get; set; }
     /// <summary>Whether deliberate alarm calls work without any help from the rules. Missing if prey cannot call on purpose.</summary>
     public bool? AlarmCalls { get; set; }
+    /// <summary>Whether prey run because their neighbours do. Missing if they cannot see how fast neighbours move.</summary>
+    public bool? EscapeTogether { get; set; }
+    /// <summary>Whether predators creep up on prey before they charge. Missing if slow predators are noticed as early as fast ones.</summary>
+    public bool? Stalking { get; set; }
+    /// <summary>Whether predators depend on each other to hunt. Missing if they hunt alone or in continuous mode.</summary>
+    public bool? PackHunting { get; set; }
     /// <summary>Prey density when prey cannot see each other, as a share of the normal density. Missing without assays.</summary>
     public double? BlindDensityShare { get; set; }
     /// <summary>Average metrics over the first and last fifth of the run.</summary>
@@ -49,6 +49,7 @@ public sealed class Summary
         Dictionary<string, double> Average(int from) => metrics.Where(m => m.Key != "generation")
             .ToDictionary(m => m.Key, m => Math.Round(m.Value.Skip(from).Take(window).Average(), 4));
         var end = Average(rows - window);
+        var final = new Phases(recipe).Final;
         double? Density(string assay) => assays.FirstOrDefault(a => a.Name == assay)?.Total.Ratio(Count.PreyDensity, Count.PreySamples);
         double? share = Density(Evolution.Assays.PreyBlind) / Density(Evolution.Assays.Unchanged);
         if (share is { } value && !double.IsFinite(value)) share = null;
@@ -64,7 +65,10 @@ public sealed class Summary
             Seconds = Math.Round(seconds, 1),
             Clustered = end["preyDensity"] >= ClusteredDensity,
             Herding = end["preyDensity"] >= ClusteredDensity && (share ?? 0) < HerdingDrop,
-            AlarmCalls = HasAlarmCalls(new Phases(recipe).Final.Signals, end, outcomes),
+            AlarmCalls = Verdicts.AlarmCalls(final, end, outcomes),
+            EscapeTogether = Verdicts.EscapeTogether(final, end, outcomes),
+            Stalking = Verdicts.Stalking(final, end, outcomes),
+            PackHunting = Verdicts.PackHunting(final, outcomes),
             BlindDensityShare = share is { } known ? Math.Round(known, 3) : null,
             Start = Average(0),
             End = end,
@@ -72,16 +76,6 @@ public sealed class Summary
             PreyGenes = AverageGenes(Brain.Create(recipe.Prey), genomes.Prey),
             PredatorGenes = AverageGenes(Brain.Create(recipe.Predator), genomes.Predators),
         };
-    }
-
-    private static bool? HasAlarmCalls(SignalRecipe final, Dictionary<string, double> end, Dictionary<string, Outcome> assays)
-    {
-        if (!final.Enabled || !final.Voluntary) return null;
-        bool unaided = final.CalmVoice >= 1 && (final.Involuntary <= 0 || final.InvoluntaryShare <= 0);
-        double threatened = end.GetValueOrDefault("callThreatened"), calm = end.GetValueOrDefault("callCalm");
-        bool Protects(string assay) => assays.TryGetValue(assay, out var outcome) && outcome.Low > 1;
-        return unaided && threatened >= AlarmRate && threatened > AlarmContrast * calm
-            && Protects(Evolution.Assays.Deaf) && Protects(Evolution.Assays.DelayedSignals);
     }
 
     private static Dictionary<string, double>? AverageGenes(IBrain brain, float[][] genomes) =>

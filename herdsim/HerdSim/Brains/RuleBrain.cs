@@ -4,17 +4,18 @@ namespace HerdSim.Brains;
 
 /// <summary>
 /// A readable alternative to the network: every gene is the strength of one steering rule,
-/// such as attraction to neighbours. No memory.
+/// such as attraction to neighbours. No memory. Genes for the motion senses exist only in creatures that have them.
 /// </summary>
-public sealed class RuleBrain : IBrain
+public sealed class RuleBrain(bool motionSenses = false) : IBrain
 {
-    private static readonly string[] Names =
+    private static readonly string[] BasicNames =
     [
         "targetPull", "neighbourPull", "neighbourSpacing", "neighbourBias", "threatPull", "refugePull",
         "alignment", "hearingPull", "foodScentPull", "preyScentPull", "predatorScentPull",
         "speedBase", "speedTarget", "speedNeighbour", "speedThreat", "speedHearing",
         "signalBase", "signalThreat", "signalNeighbour", "signalHearing",
     ];
+    private static readonly string[] AllNames = [.. BasicNames, "speedNeighbourMotion", "trackPull", "trackLead", "speedTrack", "speedStamina"];
 
     private static readonly float[] Ahead = new float[Senses.Sectors], Left = new float[Senses.Sectors];
 
@@ -28,9 +29,9 @@ public sealed class RuleBrain : IBrain
         }
     }
 
-    public int GenomeSize => Names.Length;
+    public int GenomeSize => GeneNames.Count;
 
-    public IReadOnlyList<string> GeneNames => Names;
+    public IReadOnlyList<string> GeneNames { get; } = motionSenses ? AllNames : BasicNames;
 
     public float[] Random(ref Rng rng)
     {
@@ -62,9 +63,20 @@ public sealed class RuleBrain : IBrain
             left += g[8 + k] * s[Senses.Scent + 2 * k + 1];
 
         float heard = s[Senses.Hearing];
+        float throttle = g[11] + g[12] * target + g[13] * neighbour + g[14] * threat + g[15] * heard;
+        if (motionSenses)
+        {
+            float motion = 0;
+            for (int k = 0; k < Senses.Sectors; k++)
+                motion = MathF.Max(motion, s[Senses.Motion + k]);
+            // Towards what it tracks, and towards where that is going.
+            ahead += g[21] * s[Senses.Focus + 1] + g[22] * s[Senses.Focus + 3];
+            left += g[21] * s[Senses.Focus + 2] + g[22] * s[Senses.Focus + 4];
+            throttle = throttle + g[20] * motion + g[23] * s[Senses.Focus] + g[24] * s[Senses.Stamina];
+        }
         actions.Clear();
         actions[Actions.Turn] = Math.Clamp(MathF.Atan2(left, ahead) * 2.5f, -1, 1);
-        actions[Actions.Throttle] = MathF.Tanh(g[11] + g[12] * target + g[13] * neighbour + g[14] * threat + g[15] * heard);
+        actions[Actions.Throttle] = MathF.Tanh(throttle);
         actions[Actions.Signal] = MathF.Tanh(g[16] + g[17] * threat + g[18] * neighbour + g[19] * heard);
     }
 

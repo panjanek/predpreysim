@@ -1,0 +1,15 @@
+{
+  "name": "stalking",
+  "description": "A lone predator tires quickly and prey notice slow movement late; will it creep up before it charges?",
+  "world": { "steps": 700 },
+  "attack": { "confusion": 0, "handlingSteps": 40, "failedAttackSteps": 20 },
+  "vigilance": { "stillVisibility": 0.1 },
+  // Scripted prey graze slowly and flee perfectly from whatever they notice.
+  "prey": { "count": 24, "scripted": 24, "scriptedPace": 0.25, "speed": 1.2, "neighbourVision": 100 },
+  "predator": {
+    "count": 1, "population": 48, "grouping": "clones", "hiddenNeurons": 16, "symmetric": true, "tracksMotion": true,
+    "speed": 1.6, "vision": 120, "sprintSteps": 70, "recoverySteps": 200, "cruise": 0.4
+  },
+  "evolution": { "generations": 400, "worlds": 96 },
+  "output": { "assayWorlds": 128 }
+}

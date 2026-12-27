@@ -1,3 +1,5 @@
+using HerdSim.Recipes;
+
 namespace HerdSim.Brains;
 
 /// <summary>Layout of the numbers a brain receives. Each "eye" is 8 sectors of 45 degrees holding closeness, 0 (nothing) to 1 (touching).</summary>
@@ -25,8 +27,43 @@ public static class Senses
     public const int Body = 46;
     /// <summary>Energy level, continuous mode only.</summary>
     public const int Energy = 47;
-    /// <summary>Total; a multiple of 8 for vector instructions.</summary>
-    public const int Count = 48;
+    /// <summary>Size without the senses below. Brains that lack them do not carry genes for them. A multiple of 8 for vector instructions.</summary>
+    public const int BasicCount = 48;
+
+    /// <summary>Per sector: how fast the own kind moves there, weighted by closeness.</summary>
+    public const int Motion = 48;
+    /// <summary>
+    /// The nearest target (predators) or threat (prey): closeness; direction: ahead, left; its movement relative to its top speed:
+    /// ahead, left; whether it faces this creature, from -1 to 1.
+    /// </summary>
+    public const int Focus = 56;
+    /// <summary>Remaining stamina, for creatures that tire.</summary>
+    public const int Stamina = 62;
+    /// <summary>Size with everything; also a multiple of 8, so the last number is unused.</summary>
+    public const int Count = 64;
+
+    /// <summary>How many of the numbers the brains of a species receive.</summary>
+    public static int CountFor(SpeciesRecipe species) =>
+        species.SeesNeighbourMotion || species.TracksMotion || species.SprintSteps > 0 ? Count : BasicCount;
+
+    private static readonly int[] MirrorOf = [.. Enumerable.Range(0, Count)];
+    private static readonly float[] MirrorSign = [.. Enumerable.Repeat(1f, Count)];
+
+    static Senses()
+    {
+        foreach (int eye in new[] { Target, Neighbour, Threat, Refuge, Motion })
+            for (int k = 0; k < Sectors; k++)
+                MirrorOf[eye + k] = eye + (k + Sectors / 2) % Sectors;
+        foreach (int leftward in new[] { NeighbourHeading, Hearing + 2, Scent + 1, Scent + 3, Scent + 5, Focus + 2, Focus + 4 })
+            MirrorSign[leftward] = -1;
+    }
+
+    /// <summary>What the creature would sense if left and right were swapped.</summary>
+    public static void Mirror(ReadOnlySpan<float> senses, Span<float> mirrored)
+    {
+        for (int i = 0; i < mirrored.Length; i++)
+            mirrored[i] = MirrorSign[i] * senses[MirrorOf[i]];
+    }
 
     /// <summary>Sectors 0-3 run from front to back on the left, 4-7 on the right.</summary>
     public static int Sector(float ahead, float left)

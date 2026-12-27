@@ -1,3 +1,5 @@
+using HerdSim.Brains;
+
 namespace HerdSim.Recipes;
 
 /// <summary>The recipe in force at each generation, after applying the schedule.</summary>
@@ -12,7 +14,7 @@ public sealed class Phases
         {
             var next = RecipeLoader.With(_phases[^1].Recipe, step.Set);
             if (Shape(next) != Shape(recipe))
-                throw new UserError($"schedule at generation {step.Generation} changes a setting that must stay fixed (brains, counts, populations, islands, mode or worlds).");
+                throw new UserError($"schedule at generation {step.Generation} changes a setting that must stay fixed (brains, whether they get the motion senses, counts, populations, islands, mode or worlds).");
             _phases.Add((step.Generation, next));
         }
     }
@@ -23,8 +25,8 @@ public sealed class Phases
     public Recipe Final => At(_phases[0].Recipe.Evolution.Generations - 1);
 
     private static string Shape(Recipe r) => string.Join("|",
-        r.Prey.Brain, r.Prey.HiddenNeurons, r.Prey.Population, r.Prey.Count,
-        r.Predator.Brain, r.Predator.HiddenNeurons, r.Predator.Population, r.Predator.Count,
+        r.Prey.Brain, r.Prey.HiddenNeurons, r.Prey.Symmetric, Senses.CountFor(r.Prey), r.Prey.Population, r.Prey.Count,
+        r.Predator.Brain, r.Predator.HiddenNeurons, r.Predator.Symmetric, Senses.CountFor(r.Predator), r.Predator.Population, r.Predator.Count,
         r.Evolution.Mode, r.Evolution.Islands, r.Evolution.Worlds, r.Evolution.Generations,
         r.Ecology.MaxPrey, r.Ecology.MaxPredators);
 }

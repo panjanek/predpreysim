@@ -13,6 +13,12 @@ public readonly record struct Handicap
     public bool Deaf { get; init; }
     /// <summary>Prey hear what was signalled a while ago: same loudness on average, but no longer informative.</summary>
     public bool DelayedSignals { get; init; }
+    public bool PreyBlindToMotion { get; init; }
+    /// <summary>Prey see how fast each neighbour moved a while ago, but where it is now.</summary>
+    public bool DelayedMotion { get; init; }
+    public bool PredatorsBlindToTargetMotion { get; init; }
+    /// <summary>Prey notice slow predators as early as fast ones.</summary>
+    public bool AlwaysNoticed { get; init; }
 }
 
 /// <summary>The brains and genomes that enter a world. A null genome means a scripted creature.</summary>
@@ -27,7 +33,9 @@ public sealed partial class Arena
     private const float HidingThrottle = 0.2f;
     private const float BusySpeed = 0.2f;
     private const float FastMemoryRate = 0.3f, SlowMemoryRate = 0.05f;
-    private const int SignalDelay = 150;
+    /// <summary>Age in steps of what creatures perceive under the "delayed" handicaps.</summary>
+    private const int Delay = 150;
+    private const float HeadUpPace = 0.5f;
 
     private readonly Recipe _recipe;
     private readonly Cast _cast;
@@ -36,16 +44,18 @@ public sealed partial class Arena
     private readonly float _size, _half;
     private readonly float _preyFov, _predatorFov;
     private readonly int _foundCapacity;
+    private readonly ulong _seed;
     private Rng _rng;
 
-    private readonly float[] _cos, _sin, _nextHeading, _nextSpeed, _fastMemory, _slowMemory;
+    private readonly float[] _cos, _sin, _nextHeading, _nextPace, _fastMemory, _slowMemory;
     private readonly float[] _nextLoudness;
     private readonly bool[] _nextHidden;
     /// <summary>Prey born with the involuntary signal.</summary>
     private readonly bool[] _involuntary;
     /// <summary>Steps a prey has kept still in order to hide.</summary>
     private readonly int[] _still;
-    private float[][]? _loudnessHistory;
+    private readonly bool[] _seesPredator;
+    private float[][]? _loudnessHistory, _paceHistory;
 
     public int PreySlots { get; }
     public int PredatorStart { get; }
@@ -65,6 +75,12 @@ public sealed partial class Arena
     public bool[] Hidden { get; }
     /// <summary>How loudly each prey signals, from 0 (silent) to 1.</summary>
     public float[] Loudness { get; }
+    /// <summary>Speed as a share of the top speed.</summary>
+    public float[] Pace { get; }
+    /// <summary>From 0 (exhausted) to 1. Stays at 1 in species that never tire.</summary>
+    public float[] Stamina { get; }
+    /// <summary>From 0 (dead) to 1. Only prey are ever wounded.</summary>
+    public float[] Health { get; }
     public float[]?[] Genomes { get; }
     public float[] ItemX { get; }
     public float[] ItemY { get; }
@@ -77,7 +93,7 @@ public sealed partial class Arena
     public Arena(Recipe recipe, Cast cast, ulong seed, Handicap handicap = default, bool continuous = false)
     {
         (_recipe, _cast, _handicap, _continuous) = (recipe, cast, handicap, continuous);
-        _rng = new Rng(seed);
+        (_seed, _rng) = (seed, new Rng(seed));
         _size = recipe.World.Size;
         _half = recipe.World.Edges == Edges.Wrap ? _size / 2 : float.PositiveInfinity;
         _preyFov = FieldLimit(recipe.Prey);
@@ -95,10 +111,11 @@ public sealed partial class Arena
         (Age, Busy) = (new int[padded], new int[padded]);
         (Alive, Hidden, Loudness) = (new bool[padded], new bool[padded], new float[padded]);
         Genomes = new float[padded][];
-        (_cos, _sin, _nextHeading, _nextSpeed) = (new float[padded], new float[padded], new float[padded], new float[padded]);
+        (_cos, _sin, _nextHeading, _nextPace) = (new float[padded], new float[padded], new float[padded], new float[padded]);
         (_fastMemory, _slowMemory) = (new float[padded], new float[padded]);
         (_nextLoudness, _nextHidden, _involuntary) = (new float[padded], new bool[padded], new bool[padded]);
-        _still = new int[padded];
+        (_still, _seesPredator) = (new int[padded], new bool[padded]);
+        (Pace, Stamina, Health) = (new float[padded], new float[padded], new float[padded]);
         ItemX = Filled(RoundUp(recipe.Food.Items), float.NaN);
         ItemY = Filled(RoundUp(recipe.Food.Items), float.NaN);
         _foundCapacity = Math.Max(padded, ItemX.Length) + 8;
@@ -172,6 +189,7 @@ public sealed partial class Arena
         (X[slot], Y[slot], Heading[slot]) = (x, y, _rng.Range(-MathF.PI, MathF.PI));
         (Fitness[slot], Energy[slot], Age[slot], Busy[slot], _still[slot]) = (0, energy, 0, 0, 0);
         (Hidden[slot], Loudness[slot]) = (false, 0);
+        (Pace[slot], Stamina[slot], Health[slot]) = (0, 1, 1);
         _involuntary[slot] = _recipe.Signals.InvoluntaryShare >= 1 || _rng.Chance(_recipe.Signals.InvoluntaryShare);
         // Different starting moods let clones take different roles.
         (_fastMemory[slot], _slowMemory[slot]) = (_rng.Range(-1, 1), _rng.Range(-1, 1));
@@ -200,14 +218,15 @@ public sealed partial class Arena
         for (int i = 0; i < Slots; i++)
             if (Alive[i])
                 (_sin[i], _cos[i]) = MathF.SinCos(Heading[i]);
-        float[] heard = SignalsToHear();
+        float[] heard = Perceived(Loudness, _handicap.DelayedSignals, ref _loudnessHistory);
+        float[] pace = Perceived(Pace, _handicap.DelayedMotion, ref _paceHistory);
 
         for (int i = 0; i < Slots; i++)
         {
             if (!Alive[i]) continue;
             bool prey = IsPrey(i);
             senses.Clear();
-            var view = prey ? SensePrey(i, senses, found, heard) : SensePredator(i, senses, found);
+            var view = prey ? SensePrey(i, senses, found, heard, pace) : SensePredator(i, senses, found);
             senses[Senses.Memory] = _fastMemory[i];
             senses[Senses.Memory + 1] = _slowMemory[i];
             senses[Senses.Bias] = 1;
@@ -215,6 +234,8 @@ public sealed partial class Arena
                 senses[Senses.Energy] = Energy[i] / _recipe.Ecology.BirthEnergy;
 
             var species = prey ? _recipe.Prey : _recipe.Predator;
+            if (species.SprintSteps > 0)
+                senses[Senses.Stamina] = Stamina[i];
             if (Genomes[i] is { } genome)
             {
                 (prey ? _cast.PreyBrain : _cast.PredatorBrain).Think(genome, senses, actions);
@@ -223,10 +244,11 @@ public sealed partial class Arena
             }
             else
             {
-                FollowScript(i, prey, view, species.MaxTurn, actions);
+                FollowScript(i, prey, view, species, actions);
             }
             Act(i, prey, species, view, actions);
         }
+        CountPreyPace(found);
     }
 
     private void Act(int i, bool prey, SpeciesRecipe species, View view, ReadOnlySpan<float> actions)
@@ -234,9 +256,13 @@ public sealed partial class Arena
         float throttle = (actions[Actions.Throttle] + 1) / 2;
         if (Busy[i] > 0)
             throttle *= BusySpeed;
+        if (species.SprintSteps > 0)
+            throttle = Tire(i, species, throttle);
         bool hidden = false;
         if (prey)
         {
+            Health[i] = MathF.Min(1, Health[i] + 1f / _recipe.Attack.HealingSteps);
+            _seesPredator[i] = view.Threatened;
             bool hiding = throttle < HidingThrottle && _recipe.Hiding.Mode switch
             {
                 HidingMode.Anywhere => true,
@@ -265,10 +291,24 @@ public sealed partial class Arena
             _nextLoudness[i] = loudness;
             CountBehaviour(view.Threatened, loudness, call, hidden);
         }
+        else if (view.Nearest >= 0 && Busy[i] == 0)
+        {
+            CountHuntPace(view.NearestDistance, throttle);
+        }
         _nextHidden[i] = hidden;
         _nextHeading[i] = Heading[i] + actions[Actions.Turn] * species.MaxTurn;
-        _nextSpeed[i] = throttle * species.Speed;
+        _nextPace[i] = throttle;
         Gain(i, -species.MoveCost * throttle * throttle);
+    }
+
+    /// <summary>Uses stamina above cruising speed and restores it below. Returns the throttle the remaining stamina can pay for.</summary>
+    private float Tire(int i, SpeciesRecipe species, float throttle)
+    {
+        float affordable = MathF.Min(1, Stamina[i] * species.SprintSteps);
+        throttle = MathF.Min(throttle, species.Cruise + (1 - species.Cruise) * affordable);
+        float excess = (throttle - species.Cruise) / (1 - species.Cruise);
+        Stamina[i] = Math.Clamp(Stamina[i] + (excess > 0 ? -excess / species.SprintSteps : 1f / species.RecoverySteps), 0, 1);
+        return throttle;
     }
 
     private void Earn(int prey, float amount)
@@ -287,7 +327,9 @@ public sealed partial class Arena
             else if (heading < -MathF.PI) heading += MathF.Tau;
             Heading[i] = heading;
             var (sin, cos) = MathF.SinCos(heading);
-            Place(i, X[i] + cos * _nextSpeed[i], Y[i] + sin * _nextSpeed[i]);
+            float speed = _nextPace[i] * (IsPrey(i) ? _recipe.Prey : _recipe.Predator).Speed;
+            Place(i, X[i] + cos * speed, Y[i] + sin * speed);
+            Pace[i] = _nextPace[i];
             Loudness[i] = _nextLoudness[i];
             Hidden[i] = _nextHidden[i];
         }

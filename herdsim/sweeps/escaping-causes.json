@@ -1,0 +1,15 @@
+{
+  "name": "escaping-causes",
+  "description": "What makes prey run when their neighbours run?",
+  "recipe": "../recipes/escaping-together.json",
+  "seeds": [61, 62, 63, 64, 65],
+  "variants": {
+    "escaping-together": {},
+    "never-head-down": { "vigilance.headDown": 0 },
+    "symmetric-brain": { "prey.symmetric": true },
+    // Prey see where neighbours are and where they head, but not how fast they move.
+    "positions-only": { "prey.seesNeighbourMotion": false },
+    // Frightened prey give themselves away with an involuntary signal instead.
+    "fear-cue": { "prey.seesNeighbourMotion": false, "signals.enabled": true, "signals.range": 100 }
+  }
+}

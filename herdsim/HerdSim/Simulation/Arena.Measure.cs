@@ -6,6 +6,8 @@ public sealed partial class Arena
     private const float NeighbourhoodRadius = 30, PackRadius = 60, SurroundRadius = 80;
     /// <summary>Prey closer than this belong to the same herd.</summary>
     private const float HerdLink = 20;
+    /// <summary>A prey can take a hint from a neighbour this close.</summary>
+    private const float WarningRadius = 40;
 
     private void CountBehaviour(bool threatened, float loudness, float call, bool hiding)
     {
@@ -13,6 +15,40 @@ public sealed partial class Arena
         Tally[threatened ? Count.SignalsThreatened : Count.SignalsCalm] += loudness;
         Tally[threatened ? Count.CallsThreatened : Count.CallsCalm] += call;
         if (hiding) Tally[threatened ? Count.HidingThreatened : Count.HidingCalm]++;
+    }
+
+    /// <summary>
+    /// How fast prey are about to run, depending on what they know: they see a predator, only a neighbour nearby sees one,
+    /// or neither.
+    /// </summary>
+    private void CountPreyPace(Span<int> found)
+    {
+        for (int i = 0; i < PreySlots; i++)
+        {
+            if (!Alive[i]) continue;
+            var (sum, steps) = (Count.PaceThreatened, Count.Threatened);
+            if (!_seesPredator[i])
+            {
+                bool warned = false;
+                int n = Near(X, Y, 0, PredatorStart, X[i], Y[i], WarningRadius, found);
+                for (int k = 0; k < n; k++)
+                    warned |= _seesPredator[found[k]];
+                (sum, steps) = warned ? (Count.PaceWarned, Count.Warned) : (Count.PaceUnaware, Count.Unaware);
+                Tally[steps]++;
+            }
+            Tally[sum] += _nextPace[i];
+        }
+    }
+
+    /// <summary>How fast predators approach a target far away, at medium range and close by, measured by how far prey can see.</summary>
+    private void CountHuntPace(float distance, float throttle)
+    {
+        float share = distance / _recipe.Prey.Vision;
+        var (sum, steps) = share > 1 ? (Count.HuntPaceFar, Count.HuntFar)
+            : share > 0.5f ? (Count.HuntPaceMiddle, Count.HuntMiddle)
+            : (Count.HuntPaceClose, Count.HuntClose);
+        Tally[sum] += throttle;
+        Tally[steps]++;
     }
 
     private void Measure()

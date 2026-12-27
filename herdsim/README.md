@@ -1,8 +1,8 @@
 # herdsim
 
 A command-line simulator that evolves predators and prey from random brains and measures whether herd behaviour
-appears: prey staying together, warning each other, predators surrounding prey. It has no window. It writes numbers
-for analysis and PNG frames for video.
+appears: prey staying together, warning each other or fleeing together, predators stalking, hunting in packs or
+surrounding prey. It has no window. It writes numbers for analysis and PNG frames for video.
 
 It is a separate program from the GUI application in `src/`, which inspired it; they share no code.
 
@@ -53,12 +53,16 @@ are errors, and a recipe can build on another one:
 
 - `world`, `food`, `hiding`: size, edges, grazing or food items (optionally in patches), hiding anywhere or in refuges,
   time needed to settle
-- `attack`: confusion by crowds, handling time after a kill, bonus for helpers or for attacking from several sides
+- `vigilance`: what keeps prey from noticing predators: grazing with the head down, and predators that move slowly
+- `attack`: confusion by crowds, handling time after a kill, tough prey that need several bites and heal, bonus for
+  helpers or for attacking from several sides
 - `signals`: an alarm that is involuntary, deliberate, or both; range, cost, on/off or graded loudness, and how loud a
   call can be while no predator is in view
 - `scent`: smell of food, prey and predators
-- `prey`, `predator`: numbers, bodies, senses, brain (`neural` or `rules`), and grouping: whether creatures in one
-  world are `unrelated`, `families` or `clones`
+- `prey`, `predator`: numbers, bodies, stamina, senses, brain (`neural` or `rules`), and grouping: whether creatures in
+  one world are `unrelated`, `families` or `clones`. Two senses are off by default: `seesNeighbourMotion` (how fast the
+  own kind moves) and `tracksMotion` (exact direction and movement of the nearest target or threat). A `symmetric`
+  neural brain treats left and right as mirror images.
 - `evolution`: generations with a fitness score, or `continuous` life with births and deaths; islands; mutation
 - `ecology`: energy rules for continuous life
 - `schedule`: settings that change at a given generation
@@ -78,7 +82,7 @@ A sweep names a base recipe, seeds, `variants` (named sets of settings) and `var
 
 | File | Content |
 |---|---|
-| `summary.json` | Start and end averages, verdicts on herding and alarm calls, assay results. Read this first. |
+| `summary.json` | Start and end averages, verdicts, assay results. Read this first. |
 | `metrics.csv` | One row per generation. |
 | `assays.csv` | All metrics for every assay. |
 | `recipe.json` | The complete recipe including the seed. Running it again gives identical results on the same machine. |
@@ -93,8 +97,18 @@ Deliberate calls count as alarm calls only if all of this holds: over the last f
 3% of the time with a predator in view, and more than five times as often as otherwise; both deaf prey and prey that hear
 calls late die more (95% interval above 1); and by then the rules neither trigger calls nor mute false alarms.
 
-**Assays** rerun the evolved creatures with one thing changed (prey that cannot see each other, deaf prey, signals
-delayed by 150 steps, fewer or more predators) from the same starting positions, and compare the prey's death rate.
+Three more verdicts appear when the recipe leaves room for the behaviour. Each needs the behaviour in the last fifth of the
+generations and an assay whose 95% interval shows that its owners depend on it:
+
+| Verdict | Behaviour | Proof |
+|---|---|---|
+| `escapeTogether` | Prey that see no predator, but have a neighbour within 40 units that does, move more than 1.5 times as fast as unaware prey. | More prey die when they see how fast neighbours move 150 steps late. |
+| `stalking` | Predators cross the outer half of the prey's sight at no more than half the speed they reach closer by, without just sitting there. | They catch less when prey notice slow predators as early as fast ones. |
+| `packHunting` | Predators catch more per head in a pack than alone. | They catch less when they cannot see each other. |
+
+**Assays** rerun the evolved creatures with one thing changed (prey that cannot see each other, deaf prey, signals or
+movement seen 150 steps late, hunters that cannot see their prey's movement, fewer or more predators) from the same
+starting positions, and compare the prey's death rate. Below 1, predators catch less.
 They show whether a behaviour really protects, which density alone cannot. Continuous worlds first settle for four
 epochs. Judge results by several seeds: single runs vary a lot.
 
@@ -169,10 +183,62 @@ two long-life variants were repeated on 10 new ones (30-39):
 - An older approach, an involuntary cue that fades out (`sweeps/alarm-handover.json`, neural brain), left working calls
   in 1 of 6 seeds, and in 0 of 6 without the cue.
 
+**Prey escape together without any signal** (`sweeps/escaping-causes.json`, seeds 61-65). Unrelated prey graze with their
+head down 80% of the time and then miss predators, but they still see each other. They evolve to run when a neighbour runs:
+
+| Variant | Escaping together | Prey die, when they see movement late | ... when blind to each other |
+|---|---|---|---|
+| `escaping-together.json` | 5 of 5 | 1.3-1.9 times as often | 2.3-3.2 |
+| Prey never lower their head | 0 of 5 | 0.8-1.0 | 0.7-0.8 |
+| Symmetric brain | 5 of 5 | 1.3-1.7 | 1.6-2.4 |
+| Prey see where neighbours are, but not how fast they move | not judged | | 2.2-2.9 |
+| Involuntary alarm cue instead of visible movement | not judged | 1.7-1.9 (cue heard late) | 0.8-1.1, deaf 2.4-3.2 |
+
+- Head-down grazing is what makes neighbours worth watching. Prey that always look up die less, and neighbours only distract
+  them. How fear spreads hardly matters: with visible movement, positions and headings, or a cue, about 0.2 prey die
+  per 1000 steps of a prey's life.
+- These prey do not herd: density stays at 1.0-1.4.
+
+**Predators hunt as a pack when prey are tough and can be outlasted** (`sweeps/tough-prey-causes.json`, seeds 61-65). No rule
+rewards teamwork here. Prey need three bites and heal within 100 steps. Even tired predators run a little faster than prey.
+
+| Variant | Pack hunting | Catch when blind to each other | Kills per head, alone and in a pack of 4 |
+|---|---|---|---|
+| `tough-prey.json` | 5 of 5 | 0.38-0.62 | 0.10, 0.50 |
+| Easy prey, one bite | 0 of 5 | 1.01-1.02 | 2.75, 2.61 |
+| Short-winded predators, slower than prey when tired | 0 of 5 | 0.95-1.12 | 0.07, 0.11 |
+| The killer keeps everything | 5 of 5 | 0.45-0.78 | 0.09, 0.48 |
+| Unrelated predators | 5 of 5 | 0.26-0.73 | 0.09, 0.41 |
+| Neural brain, prey toughen step by step | 4 of 5 | 0.42-0.89 | 0.06, 0.45 |
+
+- In `tough-prey.json` 91-93% of the kills have a second predator within 30 units, against 24-27% with easy prey.
+- Packs gather on the same prey rather than surround it: encirclement is 0.33-0.39, much like with the flanking bonus above.
+
+**A lone predator learns to stalk** (`sweeps/stalking-causes.json`, seeds 61-65). Prey are faster than a tired predator and
+notice slow movement late. For comparison, a scripted predator that simply sprints at the nearest prey catches 0.38:
+
+| Variant | Stalking | Prey caught per predator |
+|---|---|---|
+| `stalking.json` | 4 of 5 | 1.08, 1.55, 1.85, 0.16, 1.23 |
+| Brain not symmetric | 0 of 5 | 0.83, 0.78, 0.15, 0.77, 0.98 |
+| Cannot track how prey move | 0 of 5 | 0.14-0.16 |
+| Prey notice slow predators as early as fast ones | not judged | 0.25-0.30 |
+| Never tires | 0 of 5 | 4.50-4.57, by plain sprinting |
+
+- Stalkers cross the outer half of the prey's sight at 19-26% of their top speed and lose 77-89% of their catch when prey
+  notice them early.
+- Runs that fail end up sitting still and waiting for prey to come by. That catches 0.14-0.16 and is hard to leave.
+- Four of the five brains without symmetry creep too, but never speed up enough close by to pass the verdict.
+- Stamina is needed: a predator that never tires has no reason to be clever.
+
+**Limits of these three results.** The other species follows a script in all of them. When both species evolved at once in
+earlier experiments, stalking and pack hunting were weaker; those used a preliminary version of the stamina rule and have not
+been repeated. The pack recipe was chosen by comparing a few variants on seeds 1-3, not on the seeds shown here.
+
 ## Code
 
 - `HerdSim/Recipes`: settings, merging, validation, schedule
 - `HerdSim/Simulation`: one world (`Arena`), split into senses, life (eating, hunting, breeding) and measuring
 - `HerdSim/Brains`: what brains receive and control, and the two brain types. A new creature model implements `IBrain`.
 - `HerdSim/Evolution`: breeding, evaluation, generational and continuous evolution, assays
-- `HerdSim/Output`, `HerdSim/Commands`: files, charts, frames and the command line
+- `HerdSim/Output`, `HerdSim/Commands`: files, verdicts, charts, frames and the command line

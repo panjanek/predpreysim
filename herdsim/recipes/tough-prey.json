@@ -1,0 +1,14 @@
+{
+  "name": "tough-prey",
+  "description": "A prey dies only after three bites and heals quickly; will enduring predators hunt it together without any bonus for teamwork?",
+  "world": { "steps": 700 },
+  "attack": { "confusion": 0, "handlingSteps": 40, "failedAttackSteps": 10, "bites": 3, "healingSteps": 100, "shareRadius": 30 },
+  // Scripted prey graze slowly and flee perfectly.
+  "prey": { "count": 24, "scripted": 24, "scriptedPace": 0.25, "neighbourVision": 100 },
+  "predator": {
+    "count": 4, "population": 48, "grouping": "clones", "brain": "rules", "tracksMotion": true,
+    "speed": 1.6, "vision": 120, "neighbourVision": 200, "sprintSteps": 70, "recoverySteps": 200, "cruise": 0.7 // even tired predators run at 1.12, a little faster than prey: they win by endurance
+  },
+  "evolution": { "generations": 200, "worlds": 96 },
+  "output": { "assayWorlds": 128 }
+}

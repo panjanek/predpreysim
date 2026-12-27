@@ -56,7 +56,7 @@ public sealed partial class Arena
             int victim = FindVictim(i, found, out int crowd);
             if (victim < 0) continue;
             Tally[Count.Attacks]++;
-            if (_rng.Chance(SuccessChance(victim, crowd, found)))
+            if (_rng.Chance(SuccessChance(victim, crowd, found)) && Bite(victim))
             {
                 Kill(i, victim, found);
                 Busy[i] = _recipe.Attack.HandlingSteps;
@@ -66,6 +66,13 @@ public sealed partial class Arena
                 Busy[i] = _recipe.Attack.FailedAttackSteps;
             }
         }
+    }
+
+    /// <summary>Wounds a prey. Returns true if it cannot survive.</summary>
+    private bool Bite(int victim)
+    {
+        Health[victim] -= 1f / _recipe.Attack.Bites;
+        return Health[victim] < 1e-4f; // thirds do not add up to exactly one
     }
 
     private int FindVictim(int predator, Span<int> found, out int crowd)

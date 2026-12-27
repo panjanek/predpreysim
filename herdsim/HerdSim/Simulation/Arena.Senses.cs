@@ -1,24 +1,34 @@
 using HerdSim.Brains;
+using HerdSim.Recipes;
 
 namespace HerdSim.Simulation;
 
 public sealed partial class Arena
 {
     /// <summary>Exact facts from sensing that brains only receive in coarse form; scripts and bookkeeping use them.</summary>
-    private struct View
+    private struct View()
     {
         public bool Threatened, InRefuge, HasGoal;
         public float GoalX, GoalY, GoalDistance;
         public float FleeX, FleeY;
+        /// <summary>Slot of the nearest visible prey (for predators) or predator (for prey), -1 if there is none.</summary>
+        public int Nearest = -1;
+        public float NearestX, NearestY, NearestDistance;
 
         public void Consider(float dx, float dy, float distance)
         {
             if (HasGoal && distance >= GoalDistance) return;
             (HasGoal, GoalX, GoalY, GoalDistance) = (true, dx, dy, distance);
         }
+
+        public void Notice(int slot, float dx, float dy, float distance)
+        {
+            if (Nearest >= 0 && distance >= NearestDistance) return;
+            (Nearest, NearestX, NearestY, NearestDistance) = (slot, dx, dy, distance);
+        }
     }
 
-    private View SensePrey(int i, Span<float> senses, Span<int> found, float[] heard)
+    private View SensePrey(int i, Span<float> senses, Span<int> found, float[] heard, float[] pace)
     {
         var view = new View();
         var self = _recipe.Prey;
@@ -43,22 +53,42 @@ public sealed partial class Arena
         senses[Senses.Body] = view.InRefuge ? 1 : 0;
 
         if (!_handicap.PreyBlindToEachOther)
-            SeeNeighbours(i, 0, PredatorStart, self.NeighbourVision, _preyFov, senses, found);
+            SeeNeighbours(i, 0, PredatorStart, self.NeighbourVision, _preyFov, senses, found, self.SeesNeighbourMotion && !_handicap.PreyBlindToMotion ? pace : null);
         if (_recipe.Signals.Enabled && !_handicap.Deaf)
             Hear(i, senses, found, heard);
 
-        n = Near(X, Y, PredatorStart, Alive.Length, x, y, self.Vision, found);
+        n = HeadIsDown(i) ? 0 : Near(X, Y, PredatorStart, Alive.Length, x, y, self.Vision, found);
         for (int k = 0; k < n; k++)
         {
             var (dx, dy, distance) = Offset(x, y, X[found[k]], Y[found[k]]);
+            if (IsUnnoticed(found[k], distance)) continue;
             if (!See(senses, Senses.Threat, i, dx, dy, distance, self.Vision, _preyFov)) continue;
             view.Threatened = true;
+            view.Notice(found[k], dx, dy, distance);
             float weight = 1 / (distance * distance + 1e-3f);
             view.FleeX -= dx * weight;
             view.FleeY -= dy * weight;
         }
+        if (self.TracksMotion)
+            Track(i, view, self.Vision, seesMovement: true, senses);
         Smell(i, senses);
         return view;
+    }
+
+    /// <summary>Slow prey graze head down for whole bouts. Not drawn from the world's random numbers, so nothing else changes with it.</summary>
+    private bool HeadIsDown(int prey)
+    {
+        var vigilance = _recipe.Vigilance;
+        if (vigilance.HeadDown <= 0 || Pace[prey] >= HeadUpPace) return false;
+        int outOfStep = 7 * prey; // so that prey do not all look up together
+        var luck = new Rng(Rng.Seed((long)_seed, prey, (Time + outOfStep) / vigilance.BoutSteps));
+        return luck.Unit() < vigilance.HeadDown;
+    }
+
+    private bool IsUnnoticed(int predator, float distance)
+    {
+        float still = _recipe.Vigilance.StillVisibility;
+        return still < 1 && !_handicap.AlwaysNoticed && distance > _recipe.Prey.Vision * (still + (1 - still) * Pace[predator]);
     }
 
     private View SensePredator(int i, Span<float> senses, Span<int> found)
@@ -74,19 +104,38 @@ public sealed partial class Arena
             var (dx, dy, distance) = Offset(x, y, X[j], Y[j]);
             if (!See(senses, Senses.Target, i, dx, dy, distance, self.Vision, _predatorFov)) continue;
             view.Consider(dx, dy, distance);
+            view.Notice(j, dx, dy, distance);
             senses[Senses.Threat + SectorOf(i, dx, dy)]++;
         }
         for (int k = Senses.Threat; k < Senses.Threat + Senses.Sectors; k++)
             senses[k] /= senses[k] + 3; // crowding, saturating towards 1
 
         if (!_handicap.PredatorsBlindToEachOther)
-            SeeNeighbours(i, PredatorStart, Alive.Length, self.NeighbourVision, _predatorFov, senses, found);
+            SeeNeighbours(i, PredatorStart, Alive.Length, self.NeighbourVision, _predatorFov, senses, found, self.SeesNeighbourMotion ? Pace : null);
         senses[Senses.Body] = Busy[i] > 0 ? 1 : 0;
+        if (self.TracksMotion)
+            Track(i, view, self.Vision, !_handicap.PredatorsBlindToTargetMotion, senses);
         Smell(i, senses);
         return view;
     }
 
-    private void SeeNeighbours(int i, int from, int to, float range, float fov, Span<float> senses, Span<int> found)
+    /// <summary>Exact direction and movement of the nearest target or threat, which the eye sectors only show roughly.</summary>
+    private void Track(int i, View view, float range, bool seesMovement, Span<float> senses)
+    {
+        int j = view.Nearest;
+        if (j < 0) return;
+        float distance = view.NearestDistance + 1e-3f, dx = view.NearestX / distance, dy = view.NearestY / distance;
+        senses[Senses.Focus] = 1 - distance / range;
+        senses[Senses.Focus + 1] = dx * _cos[i] + dy * _sin[i];
+        senses[Senses.Focus + 2] = dy * _cos[i] - dx * _sin[i];
+        if (!seesMovement) return;
+        senses[Senses.Focus + 3] = Pace[j] * (_cos[j] * _cos[i] + _sin[j] * _sin[i]);
+        senses[Senses.Focus + 4] = Pace[j] * (_sin[j] * _cos[i] - _cos[j] * _sin[i]);
+        senses[Senses.Focus + 5] = -(_cos[j] * dx + _sin[j] * dy);
+    }
+
+    /// <summary>With the neighbours' pace given, their average heading counts fast ones more, and each sector shows the fastest.</summary>
+    private void SeeNeighbours(int i, int from, int to, float range, float fov, Span<float> senses, Span<int> found, float[]? pace)
     {
         float sin = 0, cos = 0;
         int seen = 0, n = Near(X, Y, from, to, X[i], Y[i], range, found);
@@ -96,8 +145,14 @@ public sealed partial class Arena
             if (j == i) continue;
             var (dx, dy, distance) = Offset(X[i], Y[i], X[j], Y[j]);
             if (!See(senses, Senses.Neighbour, i, dx, dy, distance, range, fov)) continue;
-            sin += _sin[j] * _cos[i] - _cos[j] * _sin[i];
-            cos += _cos[j] * _cos[i] + _sin[j] * _sin[i];
+            float weight = pace?[j] ?? 1;
+            sin += weight * (_sin[j] * _cos[i] - _cos[j] * _sin[i]);
+            cos += weight * (_cos[j] * _cos[i] + _sin[j] * _sin[i]);
+            if (pace != null)
+            {
+                ref float motion = ref senses[Senses.Motion + SectorOf(i, dx, dy)];
+                motion = MathF.Max(motion, weight * (1 - distance / range));
+            }
             seen++;
         }
         if (seen == 0) return;
@@ -152,13 +207,13 @@ public sealed partial class Arena
         Scent!.Advance(Time);
     }
 
-    private float[] SignalsToHear()
+    /// <summary>What others perceive of a changing value: the value itself, or how it was a while ago if they are handicapped.</summary>
+    private float[] Perceived(float[] current, bool delayed, ref float[][]? history)
     {
-        if (!_handicap.DelayedSignals)
-            return Loudness;
-        _loudnessHistory ??= [.. Enumerable.Range(0, SignalDelay).Select(_ => new float[Loudness.Length])];
-        var old = _loudnessHistory[Time % SignalDelay];
-        _loudnessHistory[Time % SignalDelay] = (float[])Loudness.Clone();
+        if (!delayed) return current;
+        history ??= [.. Enumerable.Range(0, Delay).Select(_ => new float[current.Length])];
+        var old = history[Time % Delay];
+        history[Time % Delay] = (float[])current.Clone();
         return old;
     }
 
@@ -181,21 +236,21 @@ public sealed partial class Arena
     }
 
     /// <summary>Hand-written strategies: predators chase the nearest prey, prey flee from predators and otherwise look for food.</summary>
-    private void FollowScript(int i, bool prey, View view, float maxTurn, Span<float> actions)
+    private void FollowScript(int i, bool prey, View view, SpeciesRecipe species, Span<float> actions)
     {
         float speed, x, y;
         if (prey && view.Threatened)
             (speed, x, y) = (1, view.FleeX, view.FleeY);
         else if (view.HasGoal)
-            (speed, x, y) = (prey ? 0.6f : 1, view.GoalX, view.GoalY);
+            (speed, x, y) = (prey ? species.ScriptedPace : 1, view.GoalX, view.GoalY);
         else
         {
             float drift = _rng.Range(-0.15f, 0.15f);
-            (speed, x, y) = (0.6f, _cos[i] - _sin[i] * drift, _sin[i] + _cos[i] * drift);
+            (speed, x, y) = (species.ScriptedPace, _cos[i] - _sin[i] * drift, _sin[i] + _cos[i] * drift);
         }
         float turn = MathF.Atan2(y * _cos[i] - x * _sin[i], x * _cos[i] + y * _sin[i]);
         actions.Clear();
-        actions[Actions.Turn] = Math.Clamp(turn / maxTurn, -1, 1);
+        actions[Actions.Turn] = Math.Clamp(turn / species.MaxTurn, -1, 1);
         actions[Actions.Throttle] = 2 * speed - 1;
     }
 }

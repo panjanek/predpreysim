@@ -94,6 +94,23 @@ public class EvolutionTests
         Assert.That(one.Item2, Is.EqualTo(two.Item2));
     }
 
+    /// <summary>Scripted hunters chase at once and random brains rarely do, so attacks show who is hunting.</summary>
+    [Test]
+    public void In_training_each_species_meets_scripted_opponents_in_worlds_of_its_own()
+    {
+        Log Run(int training)
+        {
+            var log = new Log();
+            Experiment.Run(Small(("evolution.generations", 5), ("evolution.trainingGenerations", training), ("evolution.islands", 2)), log, Make.Threads);
+            return log;
+        }
+        var (never, trained) = (Run(0), Run(3));
+        double Worlds(Tally t) => t[Count.PreyAtStart] / 16.0;
+        Assert.That(never.Tallies.Select(Worlds), Is.EqualTo(new[] { 8, 8, 8, 8, 8 }));
+        Assert.That(trained.Tallies.Select(Worlds), Is.EqualTo(new[] { 16, 16, 16, 8, 8 }));
+        Assert.That(trained.Tallies[0][Count.Kills], Is.GreaterThan(2 * never.Tallies[0][Count.Kills]));
+    }
+
     [TestCase(Grouping.Unrelated, 32)]
     [TestCase(Grouping.Families, 4)]
     [TestCase(Grouping.Clones, 1)]

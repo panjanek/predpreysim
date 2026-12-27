@@ -12,6 +12,7 @@ public static class RecipeRules
         Check(r.World.Size > 0 && r.World.Steps > 0, "world.size and world.steps must be positive.");
         Check(r.Prey.Count > 0, "prey.count must be positive.");
         Check(r.Food.PastureIncome > 0 || r.Food.Items > 0, "prey have nothing to eat: set food.pastureIncome or food.items.");
+        Check(r.Food.GrazingPace is >= 0 and <= 1, "food.grazingPace must be between 0 and 1.");
         Check(r.Hiding.Mode != HidingMode.Refuges || r.Hiding.Refuges > 0, "hiding.mode is refuges but hiding.refuges is 0.");
         Check(r.Hiding.SettlingSteps >= 0, "hiding.settlingSteps cannot be negative.");
         Check(r.Vigilance.HeadDown is >= 0 and <= 1 && r.Vigilance.StillVisibility is >= 0 and <= 1, "vigilance.headDown and vigilance.stillVisibility must be between 0 and 1.");
@@ -27,6 +28,11 @@ public static class RecipeRules
         Check(r.Evolution.Tournament > 0, "evolution.tournament must be positive.");
         Check(r.Evolution.Islands > 0 && r.Evolution.Worlds % r.Evolution.Islands == 0, "evolution.worlds must be a multiple of evolution.islands.");
         Check(r.Evolution.Islands == 1 || r.Evolution.Mode == EvolutionMode.Generational, "evolution.islands applies to generational mode; continuous worlds are islands already.");
+
+        int training = r.Evolution.TrainingGenerations;
+        Check(training >= 0 && training <= 0.8 * r.Evolution.Generations, "evolution.trainingGenerations must leave at least the last fifth of the run, which the verdicts judge.");
+        Check(training == 0 || r.Evolution.Mode == EvolutionMode.Generational && r.Prey.Count > r.Prey.Scripted && r.Predator.Count > r.Predator.Scripted,
+            "evolution.trainingGenerations needs two evolving species and generational mode.");
 
         CheckSpecies(r, r.Prey, "prey", problems);
         CheckSpecies(r, r.Predator, "predator", problems);

@@ -34,14 +34,17 @@ public static class Experiment
         for (int g = 0; g < recipe.Evolution.Generations; g++)
         {
             var now = phases.At(g);
-            var jobs = population.Select((genomes, island) =>
-                Evaluation.Prepare(now, preyBrain, predatorBrain, genomes, worlds, Rng.Seed(recipe.Seed, g, island))).ToArray();
+            bool training = g < recipe.Evolution.TrainingGenerations;
+            var trials = population.Select((genomes, island) => training
+                ? Train(now, preyBrain, predatorBrain, genomes, worlds, seed: [recipe.Seed, g, island])
+                : Meet(now, preyBrain, predatorBrain, genomes, worlds, seed: [recipe.Seed, g, island])).ToArray();
             // One flat loop over all islands keeps every core busy.
-            Parallel.For(0, islands * worlds, parallel, k => jobs[k / worlds].RunWorld(k % worlds));
+            var runs = trials.SelectMany(t => t.Runs).ToArray();
+            Parallel.For(0, runs.Length * worlds, parallel, k => runs[k / worlds](k % worlds));
 
             var total = new Tally();
-            foreach (var job in jobs)
-                total.Add(job.Evaluation.Total());
+            foreach (var evaluation in trials.SelectMany(t => new[] { t.Prey, t.Predators }).Distinct())
+                total.Add(evaluation.Total());
             observer.Generation(g, total);
             if (IsCheckpoint(recipe, g))
                 observer.Checkpoint(g, Together(population));
@@ -51,15 +54,35 @@ public static class Experiment
             for (int i = 0; i < islands; i++)
             {
                 var (prey, predators) = population[i];
-                var results = jobs[i].Evaluation;
                 population[i] = new Genomes(
-                    prey.Length == 0 ? prey : Breeding.NextGeneration(preyBrain, prey, results.PreyFitness(prey.Length), now.Evolution, ref rng),
-                    predators.Length == 0 ? predators : Breeding.NextGeneration(predatorBrain, predators, results.PredatorFitness(predators.Length), now.Evolution, ref rng));
+                    prey.Length == 0 ? prey : Breeding.NextGeneration(preyBrain, prey, trials[i].Prey.PreyFitness(prey.Length), now.Evolution, ref rng),
+                    predators.Length == 0 ? predators : Breeding.NextGeneration(predatorBrain, predators, trials[i].Predators.PredatorFitness(predators.Length), now.Evolution, ref rng));
             }
             if (islands > 1 && (g + 1) % recipe.Evolution.MigrationEvery == 0)
                 Migrate(population, recipe.Evolution.Migrants);
         }
         return Together(population);
+    }
+
+    /// <summary>The evaluations that judge each species of an island, and what runs their worlds.</summary>
+    private sealed record Trial(Evaluation Prey, Evaluation Predators, Action<int>[] Runs);
+
+    /// <summary>Both species are judged in the same worlds.</summary>
+    private static Trial Meet(Recipe recipe, IBrain preyBrain, IBrain predatorBrain, Genomes genomes, int worlds, long[] seed)
+    {
+        var (evaluation, runWorld) = Evaluation.Prepare(recipe, preyBrain, predatorBrain, genomes, worlds, Rng.Seed(seed));
+        return new Trial(evaluation, evaluation, [runWorld]);
+    }
+
+    /// <summary>Each species is judged in worlds of its own, against scripted opponents.</summary>
+    private static Trial Train(Recipe recipe, IBrain preyBrain, IBrain predatorBrain, Genomes genomes, int worlds, long[] seed)
+    {
+        Recipe forPrey = RecipeLoader.With(recipe, []), forPredators = RecipeLoader.With(recipe, []);
+        forPrey.Predator.Scripted = recipe.Predator.Count;
+        forPredators.Prey.Scripted = recipe.Prey.Count;
+        var prey = Evaluation.Prepare(forPrey, preyBrain, predatorBrain, genomes, worlds, Rng.Seed([.. seed, 1]));
+        var predators = Evaluation.Prepare(forPredators, preyBrain, predatorBrain, genomes, worlds, Rng.Seed([.. seed, 2]));
+        return new Trial(prey.Evaluation, predators.Evaluation, [prey.RunWorld, predators.RunWorld]);
     }
 
     /// <summary>

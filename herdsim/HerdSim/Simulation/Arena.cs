@@ -277,7 +277,7 @@ public sealed partial class Arena
             else
             {
                 _still[i] = 0;
-                Earn(i, _recipe.Food.PastureIncome);
+                Earn(i, _recipe.Food.PastureIncome * FreshGrass(throttle));
             }
 
             var signals = _recipe.Signals;
@@ -309,6 +309,13 @@ public sealed partial class Arena
         float excess = (throttle - species.Cruise) / (1 - species.Cruise);
         Stamina[i] = Math.Clamp(Stamina[i] + (excess > 0 ? -excess / species.SprintSteps : 1f / species.RecoverySteps), 0, 1);
         return throttle;
+    }
+
+    /// <summary>Share of the full income that a prey finds at this pace.</summary>
+    private float FreshGrass(float pace)
+    {
+        float enough = _recipe.Food.GrazingPace;
+        return pace >= enough ? 1 : pace / enough;
     }
 
     private void Earn(int prey, float amount)

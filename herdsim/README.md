@@ -52,7 +52,8 @@ are errors, and a recipe can build on another one:
 `check` prints the complete list of settings; [Recipe.cs](HerdSim/Recipes/Recipe.cs) explains each one. The sections:
 
 - `world`, `food`, `hiding`: size, edges, grazing or food items (optionally in patches), hiding anywhere or in refuges,
-  time needed to settle
+  time needed to settle. With `grazingPace` prey must keep walking to find fresh grass; without it, prey that evolve
+  together with their predators may simply stand still.
 - `vigilance`: what keeps prey from noticing predators: grazing with the head down, and predators that move slowly
 - `attack`: confusion by crowds, handling time after a kill, tough prey that need several bites and heal, bonus for
   helpers or for attacking from several sides
@@ -63,7 +64,8 @@ are errors, and a recipe can build on another one:
   one world are `unrelated`, `families` or `clones`. Two senses are off by default: `seesNeighbourMotion` (how fast the
   own kind moves) and `tracksMotion` (exact direction and movement of the nearest target or threat). A `symmetric`
   neural brain treats left and right as mirror images.
-- `evolution`: generations with a fitness score, or `continuous` life with births and deaths; islands; mutation
+- `evolution`: generations with a fitness score, or `continuous` life with births and deaths; islands; mutation.
+  With `trainingGenerations` each species first evolves against scripted opponents and only then meets the other one
 - `ecology`: energy rules for continuous life
 - `schedule`: settings that change at a given generation
 
@@ -231,9 +233,30 @@ notice slow movement late. For comparison, a scripted predator that simply sprin
 - Four of the five brains without symmetry creep too, but never speed up enough close by to pass the verdict.
 - Stamina is needed: a predator that never tires has no reason to be clever.
 
-**Limits of these three results.** The other species follows a script in all of them. When both species evolved at once in
-earlier experiments, stalking and pack hunting were weaker; those used a preliminary version of the stamina rule and have not
-been repeated. The pack recipe was chosen by comparing a few variants on seeds 1-3, not on the seeds shown here.
+In these three results the other species follows a script. The pack recipe was chosen by comparing a few variants on seeds
+1-3, not on the seeds shown here.
+
+**All three behaviours can survive when both species evolve** (`sweeps/*-both-evolve.json`, seeds 71-75). Either both start
+from random genes and meet at once, or each first evolves against the script for 100 generations. Unless noted, prey must
+walk to find fresh grass:
+
+| Behaviour | From random genes | Trained first | What it is worth |
+|---|---|---|---|
+| Escaping together, prey graze without walking | 3 of 5 | 5 of 5 | prey that see movement late die 1.3-2.1 times as often |
+| Escaping together, prey must walk | 0 of 5 | 0 of 5 | 0.9-1.5 times as often |
+| Stalking | 3 of 5 | 2 of 5 | noticed early, predators catch 0.27-0.59 as much |
+| Pack hunting | 2 of 5 | 4 of 5 | blind to each other, packs catch 0.15-0.87 as much, the other runs 0.92-1.07 |
+
+- In trials, evolving prey that could graze anywhere stood still, and the stalker crept up on statues. That is why the
+  stalking and pack worlds make prey walk.
+- Walking prey do not pass the test for escaping together: they stroll at almost half their top speed, and warned ones
+  hardly run faster. In 7 of the 10 runs they still die more when they see movement late. Making prey walk more slowly, or
+  walking more costly, did not bring the behaviour back in trials.
+- All ten stalkers depend on stealth and catch 1.5-2.3 prey. The five that miss the verdict creep at 51-91% of the speed they
+  reach close by; the verdict allows 50%.
+- Whether predators cooperate depends on them and not on the prey: in a trial that crossed the predators and prey of four runs,
+  those that needed each other did so against all prey.
+- Both sides keep improving after they meet. Final stalkers catch 2.0 of the final prey, their trained ancestors 1.5.
 
 ## Code
 

@@ -1,0 +1,20 @@
+{
+  "name": "tough-prey-both-evolve",
+  "description": "Do predators still hunt as a pack when tough prey evolve too?",
+  "recipe": "../recipes/tough-prey.json",
+  "seeds": [71, 72, 73, 74, 75],
+  "variants": {
+    // Both species start from random genes and face each other at once.
+    "from-random-genes": {
+      "prey.scripted": 0, "prey.population": 192, "prey.hiddenNeurons": 16, "prey.symmetric": true, "prey.seesNeighbourMotion": true, "prey.tracksMotion": true,
+      "food.grazingPace": 0.25, "prey.moveCost": 0.003, "prey.scriptedPace": 0.25,
+      "evolution.worlds": 96, "evolution.generations": 300, "output.assayWorlds": 128, "evolution.trainingGenerations": 0
+    },
+    // Each species first evolves against the script for 100 generations.
+    "trained-first": {
+      "prey.scripted": 0, "prey.population": 192, "prey.hiddenNeurons": 16, "prey.symmetric": true, "prey.seesNeighbourMotion": true, "prey.tracksMotion": true,
+      "food.grazingPace": 0.25, "prey.moveCost": 0.003, "prey.scriptedPace": 0.25,
+      "evolution.worlds": 96, "evolution.generations": 300, "output.assayWorlds": 128, "evolution.trainingGenerations": 100
+    }
+  }
+}

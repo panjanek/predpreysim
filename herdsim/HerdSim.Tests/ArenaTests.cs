@@ -444,6 +444,19 @@ public class ArenaTests
         Assert.That(Seen(MathF.PI), Is.False, "behind");
     }
 
+    [TestCase(0, 0, 1)] // by default prey graze at any pace
+    [TestCase(0, 0.9, 1)]
+    [TestCase(0.25, 0, 0)]
+    [TestCase(0.25, 0.1, 0.4)]
+    [TestCase(0.25, 0.25, 1)]
+    [TestCase(0.25, 0.9, 1)]
+    public void Prey_find_fresh_grass_only_while_walking(double grazingPace, double pace, double expected)
+    {
+        var arena = Make.Scripted(Make.Recipe(("food.grazingPace", grazingPace), ("food.pastureIncome", 0.01), ("prey.scriptedPace", pace)), 10, 0);
+        arena.Run(100);
+        Assert.That(Metric(arena.Tally, "preyIncome"), Is.EqualTo(expected).Within(0.01));
+    }
+
     [Test]
     public void Eaten_food_feeds_the_prey_and_grows_back()
     {

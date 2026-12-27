@@ -1,0 +1,33 @@
+{
+  "name": "escaping-both-evolve",
+  "description": "Do prey still escape together when their predators evolve too?",
+  "recipe": "../recipes/escaping-together.json",
+  "seeds": [71, 72, 73, 74, 75],
+  "variants": {
+    // Both species start from random genes and face each other at once.
+    "from-random-genes": {
+      "predator.scripted": 0, "predator.population": 48, "predator.grouping": "clones", "predator.hiddenNeurons": 16, "predator.symmetric": true, "predator.tracksMotion": true,
+      "prey.symmetric": true,
+      "food.grazingPace": 0.25, "prey.moveCost": 0.003, "prey.scriptedPace": 0.25,
+      "evolution.worlds": 96, "evolution.generations": 300, "output.assayWorlds": 128, "evolution.trainingGenerations": 0
+    },
+    // Each species first evolves against the script for 100 generations.
+    "trained-first": {
+      "predator.scripted": 0, "predator.population": 48, "predator.grouping": "clones", "predator.hiddenNeurons": 16, "predator.symmetric": true, "predator.tracksMotion": true,
+      "prey.symmetric": true,
+      "food.grazingPace": 0.25, "prey.moveCost": 0.003, "prey.scriptedPace": 0.25,
+      "evolution.worlds": 96, "evolution.generations": 300, "output.assayWorlds": 128, "evolution.trainingGenerations": 100
+    },
+    // As in the recipe, prey can graze without walking.
+    "grazing-anywhere-from-random-genes": {
+      "predator.scripted": 0, "predator.population": 48, "predator.grouping": "clones", "predator.hiddenNeurons": 16, "predator.symmetric": true, "predator.tracksMotion": true,
+      "prey.symmetric": true,
+      "evolution.worlds": 96, "evolution.generations": 300
+    },
+    "grazing-anywhere-trained-first": {
+      "predator.scripted": 0, "predator.population": 48, "predator.grouping": "clones", "predator.hiddenNeurons": 16, "predator.symmetric": true, "predator.tracksMotion": true,
+      "prey.symmetric": true,
+      "evolution.worlds": 96, "evolution.generations": 300, "evolution.trainingGenerations": 100
+    }
+  }
+}

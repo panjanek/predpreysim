@@ -47,6 +47,11 @@ public sealed class FoodRecipe
 {
     /// <summary>Energy every grazing prey gains per step, wherever it is. 0 turns the pasture off.</summary>
     public float PastureIncome { get; set; } = 0.01f;
+    /// <summary>
+    /// The grass where a prey stands is soon eaten: prey slower than this pace gain less and standing ones nothing.
+    /// 0 lets prey graze without walking.
+    /// </summary>
+    public float GrazingPace { get; set; } = 0;
     /// <summary>Number of food items. An eaten item reappears elsewhere at once.</summary>
     public int Items { get; set; } = 0;
     public float ItemEnergy { get; set; } = 1;
@@ -196,6 +201,8 @@ public sealed class EvolutionRecipe
     public int Islands { get; set; } = 1;
     public int MigrationEvery { get; set; } = 20;
     public int Migrants { get; set; } = 2;
+    /// <summary>For this many generations each species evolves against scripted opponents in worlds of its own. Then they meet.</summary>
+    public int TrainingGenerations { get; set; } = 0;
 }
 
 /// <summary>Energy, birth and death rules. Only used in continuous mode, where there is no fitness function.</summary>

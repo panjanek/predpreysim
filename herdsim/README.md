@@ -89,7 +89,7 @@ A sweep names a base recipe, seeds, `variants` (named sets of settings) and `var
 | File | Content |
 |---|---|
 | `summary.json` | Start and end averages, verdicts, assay results. Read this first. |
-| `metrics.csv` | One row per generation. |
+| `metrics.csv` | One row per generation. While species train apart, it mixes evolved creatures and their scripted opponents. |
 | `assays.csv` | All metrics for every assay. |
 | `recipe.json` | The complete recipe including the seed. Running it again gives identical results on the same machine. |
 | `genomes/` | Final genomes and checkpoints, for `render` and `assay`. |
@@ -344,12 +344,39 @@ against the usual prey, on 512 new worlds per run:
 
 - The gentler predators catch 0.81 times as much (95% interval 0.68-0.96), and 0.80 times on another set of worlds. Their pace
   close by does not change (1.03 times, 0.94-1.12).
-- Learning to bite together stalls. After generation 160 the usual predators go from 12.9 to 7.2 bites per kill, the gentler ones
-  only to 9.7. They come to rely less on seeing each other and more on not being noticed.
+- Learning to bite together stalls. Against the same prey, the predators of generation 200 need 12-13 bites per kill in both
+  versions. The usual ones get down to 6.8, the gentler ones only to 9.3, and they stop catching more after generation 250. They
+  come to rely less on seeing each other and more on not being noticed.
 - More prey pass the escaping verdict mainly because unaware prey walk more slowly (0.76 times, 0.64-0.90). Warned prey are not
   clearly faster (1.11 times, 0.98-1.25), and seeing movement late clearly harms them in 11 runs instead of 14.
-- There was no dash to keep. During the first 200 generations predators move at about 0.6 of top speed both far from prey and
-  close by. In the stalking world they creep and speed up close by after about 60 generations.
+- There was no dash to keep. In the first 200 generations predators never speed up close to prey: they move at 0.63-0.70 of top
+  speed far away and at 0.60-0.64 close by. In the stalking world they creep and speed up close by after about 60 generations.
+
+**Predators that learn to stalk first forget it** (`sweeps/one-world-stalk-first.json`). For 200 generations one bite kills, and
+easy prey become alert step by step. Then wounds start to heal while prey stay alert, and prey graze with their heads down again
+shortly before the species meet at generation 360. In five trials on seeds 121-125 this taught every run to creep at about 0.28
+of top speed and to speed up to 0.52 close by. The full runs are compared with the usual ones of the same seeds. The first four
+rows put both kinds of predators against the usual prey:
+
+| 15 runs, species meet for 150 generations | Usual training | Stalking first |
+|---|---|---|
+| Prey caught per predator | 0.61 | 0.41 |
+| Bites per kill | 7.2 | 10.1 |
+| Pace far from prey, share of top speed | 0.43 | 0.53 |
+| Pace close to prey | 0.49 | 0.59 |
+| Pack hunting, verdict | 15 of 15 | 11 of 15 |
+| Escaping together, verdict | 7 of 15 | 14 of 15 |
+| Stalking, verdict | 0 of 15 | 0 of 15 |
+| Clear effects of all three | 14 of 15 | 10 of 15 |
+
+- In the end these predators are faster everywhere instead of dashing: the ratio of the two paces does not change (1.04 times,
+  95% interval 0.99-1.10). They catch 0.64 times as much as the usual ones (0.55-0.75).
+- Creeping disappears within about 50 generations once prey graze with their heads down.
+- Two bites per kill and creeping do not go together. In the trials predators went back to running as soon as prey had their heads
+  down 20% of the time. With fully alert prey they kept creeping, but caught only 0.04-0.09 each.
+- Alert prey from the very start are a trap: in 13 of 20 trial runs predators learned to sit still and wait for prey to come by.
+- Prey pass the escaping verdict more often, but they are not better at surviving: the usual predators catch 1.67 times as many of
+  them (1.43-1.95). One possible reason is practice: they grazed with heads down as in the final world for 155 generations, the usual prey for 350.
 
 ## Code
 

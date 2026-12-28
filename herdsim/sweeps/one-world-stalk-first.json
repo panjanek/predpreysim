@@ -1,0 +1,37 @@
+{
+  "name": "one-world-stalk-first",
+  "description": "Do predators that first learn to creep and dash alone still do it in the combined world?",
+  "recipe": "../recipes/one-world.json",
+  // The seeds of one-world-longer.json.
+  "seeds": [91, 92, 93, 94, 95, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110],
+  "variants": {
+    "one-world": {},
+    // Both species meet for the last 150 generations, as in the recipe.
+    "stalk-first": {
+      "evolution.generations": 510,
+      "evolution.trainingGenerations": 360,
+      "schedule": [
+        // Easy prey become alert step by step. If they are alert from the start, predators learn to sit and wait.
+        { "generation": 0, "set": { "attack.bites": 1, "predator.startRadius": 0 } },
+        { "generation": 15, "set": { "vigilance.headDown": 0.6 } },
+        { "generation": 30, "set": { "vigilance.headDown": 0.4 } },
+        { "generation": 45, "set": { "vigilance.headDown": 0.2 } },
+        { "generation": 60, "set": { "vigilance.headDown": 0 } },
+        // Then wounds close faster and faster, and predators start close together.
+        { "generation": 200, "set": { "attack.bites": 2, "attack.healingSteps": 400, "predator.startRadius": 30 } },
+        { "generation": 217, "set": { "attack.healingSteps": 300 } },
+        { "generation": 234, "set": { "attack.healingSteps": 200 } },
+        { "generation": 251, "set": { "attack.healingSteps": 140 } },
+        { "generation": 268, "set": { "attack.healingSteps": 100 } },
+        { "generation": 285, "set": { "attack.healingSteps": 75 } },
+        { "generation": 302, "set": { "attack.healingSteps": 55 } },
+        { "generation": 319, "set": { "attack.healingSteps": 40 } },
+        // Shortly before the species meet, prey graze with their heads down again.
+        { "generation": 325, "set": { "vigilance.headDown": 0.2 } },
+        { "generation": 335, "set": { "vigilance.headDown": 0.4 } },
+        { "generation": 345, "set": { "vigilance.headDown": 0.6 } },
+        { "generation": 355, "set": { "vigilance.headDown": 0.8 } }
+      ]
+    }
+  }
+}

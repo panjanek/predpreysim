@@ -12,8 +12,8 @@ public static class FrameRenderer
     private const int Margin = 16, Top = 58, Bottom = 40;
     private const int KillMarkSteps = 20;
 
-    private sealed record Creature(float X, float Y, float Heading, bool Prey, bool Hidden, float Loudness);
-    private sealed record Frame(int Step, int Prey, int Predators, List<Creature> Creatures, List<(float X, float Y)> Items, List<(float X, float Y)> Kills);
+    private sealed record Creature(float X, float Y, float Heading, bool Prey, bool Hidden, float Loudness, float Fed);
+    private sealed record Frame(int Step, string Alive, List<Creature> Creatures, List<(float X, float Y)> Items, List<(float X, float Y)> Kills);
 
     public static int Render(Recipe recipe, Genomes genomes, string folder, int steps, int every, int size, int world)
     {
@@ -43,9 +43,9 @@ public static class FrameRenderer
         for (int t = 0; t < steps && (continuous || arena.PreyAlive > 0); t++)
         {
             if (t % every == 0)
-                frames.Add(new Frame(t, arena.PreyAlive, arena.PredatorsAlive,
+                frames.Add(new Frame(t, Alive(recipe, arena, kills.Count),
                     [.. Enumerable.Range(0, arena.Slots).Where(i => arena.Alive[i])
-                        .Select(i => new Creature(arena.X[i], arena.Y[i], arena.Heading[i], i < arena.PredatorStart, arena.Hidden[i], arena.Loudness[i]))],
+                        .Select(i => new Creature(arena.X[i], arena.Y[i], arena.Heading[i], i < arena.PredatorStart, arena.Hidden[i], arena.Loudness[i], arena.Fed[i]))],
                     [.. Enumerable.Range(0, recipe.Food.Items).Select(i => (arena.ItemX[i], arena.ItemY[i]))],
                     [.. kills.Where(k => t - k.Step < KillMarkSteps).Select(k => (k.X, k.Y))]));
             arena.Step();
@@ -53,6 +53,12 @@ public static class FrameRenderer
         }
         return (arena, frames);
     }
+
+    private static string Alive(Recipe recipe, Arena arena, int caught) => $"{arena.PreyAlive} prey, {arena.PredatorsAlive} predators"
+        + (recipe.Hunger.PreyLasts > 0 ? $", {caught} caught, {arena.Tally[Count.Starved]} starved" : "");
+
+    /// <summary>The hungrier a prey, the darker, so that those about to starve stand out.</summary>
+    private static SKColor PreyColor(Recipe recipe, float fed) => recipe.Hunger.PreyLasts > 0 ? Drawing.Shade(1 - 0.65f * fed) : Drawing.Blue;
 
     private static void Draw(Recipe recipe, (float X, float Y)[] refuges, Frame frame, int size, string path)
     {
@@ -63,7 +69,7 @@ public static class FrameRenderer
         using var canvas = new SKCanvas(bitmap);
         canvas.Clear(SKColors.White);
         canvas.Text(recipe.Name, Margin, 24, 17, Drawing.Ink, bold: true);
-        canvas.Text($"step {frame.Step}, {frame.Prey} prey, {frame.Predators} predators", Margin, 44, 13, Drawing.Quiet);
+        canvas.Text($"step {frame.Step}, {frame.Alive}", Margin, 44, 13, Drawing.Quiet);
 
         SKPoint At(float x, float y) => new(Margin + x * scale, Top + (recipe.World.Size - y) * scale);
         var area = new SKRect(Margin, Top, Margin + size, Top + size);
@@ -88,7 +94,7 @@ public static class FrameRenderer
             canvas.DrawCircle(At(c.X, c.Y), 9, ring);
         }
         foreach (var c in frame.Creatures)
-            Arrow(canvas, At(c.X, c.Y), c.Heading, c.Prey ? 5.5f : 9, c.Prey ? Drawing.Blue : Drawing.Orange, c.Hidden);
+            Arrow(canvas, At(c.X, c.Y), c.Heading, c.Prey ? 5.5f : 9, c.Prey ? PreyColor(recipe, c.Fed) : Drawing.Orange, c.Hidden);
         canvas.Restore();
         using (var border = Drawing.Stroke(Drawing.Line, 1))
             canvas.DrawRect(area, border);
@@ -118,7 +124,11 @@ public static class FrameRenderer
             canvas.Text(text, x + 22, y, 13, Drawing.Quiet);
             x += 22 + Drawing.Width(text, 13) + 18;
         }
-        Entry("prey", p => Arrow(canvas, p, 0, 5.5f, Drawing.Blue, false));
+        if (recipe.Hunger.PreyLasts > 0)
+            foreach (var (text, fed) in new[] { ("full prey", 1f), ("half full", 0.5f), ("starving", 0f) })
+                Entry(text, p => Arrow(canvas, p, 0, 5.5f, PreyColor(recipe, fed), false));
+        else
+            Entry("prey", p => Arrow(canvas, p, 0, 5.5f, Drawing.Blue, false));
         Entry("predator", p => Arrow(canvas, p, 0, 9, Drawing.Orange, false));
         if (recipe.Hiding.Mode != HidingMode.None)
             Entry("hiding", p => Arrow(canvas, p, 0, 5.5f, Drawing.Blue, true));

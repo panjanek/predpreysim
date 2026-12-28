@@ -53,6 +53,23 @@ public class CommandTests
         Assert.That((image.Width % 2, image.Height % 2), Is.EqualTo((0, 0)), "video encoders need even sizes");
     }
 
+    [TestCase(0, false)]
+    [TestCase(60, true)]
+    public void Frames_show_hungry_prey_darker(int preyLasts, bool darker)
+    {
+        var recipe = Make.Recipe(("hunger.preyLasts", preyLasts), ("hunger.preyMeal", 100000), ("prey.count", 20), ("predator.count", 0));
+        var genomes = new Genomes([new float[HerdSim.Brains.Brain.Create(recipe.Prey).GenomeSize]], []);
+        string folder = Make.TemporaryFolder();
+        FrameRenderer.Render(recipe, genomes, folder, steps: 31, every: 30, size: 400, world: 1);
+        double Darkness(string frame)
+        {
+            using var image = SKBitmap.Decode(Path.Combine(folder, frame));
+            var prey = Enumerable.Range(60, 390).SelectMany(y => Enumerable.Range(20, 390).Select(x => image.GetPixel(x, y))).Where(c => c.Blue > c.Red + 60).ToList();
+            return 255 - prey.OrderBy(c => c.Red + c.Green).Take(200).Average(c => (c.Red + c.Green) / 2.0);
+        }
+        Assert.That(Darkness("frame-00001.png") > Darkness("frame-00000.png") + 20, Is.EqualTo(darker));
+    }
+
     [Test]
     public void Rerunning_the_saved_recipe_reproduces_the_run()
     {

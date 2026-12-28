@@ -106,6 +106,55 @@ public static class ReportText
         }),
     ]);
 
+    /// <summary>Averages the duels of all runs of a variant. Variants are listed one after the other.</summary>
+    public static void Duels(string root, List<(Lineage Lineage, Duel Duel)> runs)
+    {
+        var panels = new List<(string Name, IReadOnlyList<string> Generations, double[,] Catch)>();
+        foreach (var variant in runs.GroupBy(r => r.Lineage.Recipe.Name))
+        {
+            var duels = variant.Select(r => r.Duel).ToList();
+            var generations = duels[0].Generations;
+            if (duels.Any(d => !d.Generations.SequenceEqual(generations)))
+                throw new UserError($"The runs of {variant.Key} saved different generations. Choose common ones with --generations.");
+            int count = generations.Count, last = count - 1, met = variant.First().Lineage.Recipe.Evolution.TrainingGenerations;
+            var average = new double[count, count];
+            for (int p = 0; p < count; p++)
+                for (int q = 0; q < count; q++)
+                    average[p, q] = duels.Average(d => d.Catch(p, q));
+            panels.Add(($"{variant.Key}, {duels.Count} run{(duels.Count > 1 ? "s" : "")}", generations, average));
+
+            Console.WriteLine($"\n{panels[^1].Name}: prey caught per predator, under the rules of the last generation (rows: predators, columns: prey)");
+            Print([["generation", .. generations], .. generations.Select((g, p) => new[] { g }.Concat(Enumerable.Range(0, count).Select(q => $"{average[p, q]:F2}")).ToArray())]);
+
+            string Ratio(Func<Duel, double> of)
+            {
+                var (mean, low, high) = Statistics.AverageRatio([.. duels.Select(of)]);
+                return double.IsNaN(low) ? $"{mean:F2}" : $"{mean:F2} ({low:F2}-{high:F2})";
+            }
+            string Difference(Func<Duel, double> of)
+            {
+                var (mean, low, high) = Statistics.Average([.. duels.Select(of)]);
+                return double.IsNaN(mean) ? "-" : double.IsNaN(low) ? Signed(mean) : $"{Signed(mean)} ({Signed(low)} to {Signed(high)})";
+            }
+            Console.WriteLine($"\nWhat changes when the final predators or the final prey take the place of an earlier generation{(duels.Count > 1 ? " (95% interval over the runs)" : "")}:");
+            Print([["generation", "caught then", "catch of final predators", "catch from final prey", "score of final prey"],
+                .. Enumerable.Range(0, last).Select(g => new[] { generations[g], $"{average[g, g]:F2}", Ratio(d => d.CatchRatio((last, g), (g, g))),
+                    Ratio(d => d.CatchRatio((g, last), (g, g))), Difference(d => d.PreyScores[g, last] - d.PreyScores[g, g]) })]);
+            Console.WriteLine("""
+                Catch of final predators above 1: predators have become better hunters since then.
+                Catch from final prey below 1: prey have become harder to catch. Score above 0: they are better off, counting food and the cost of moving.
+                """);
+            if (met > 0)
+                Console.WriteLine($"The species first met in generation {met}. Until then each trained against scripted opponents.");
+        }
+        string chart = Path.Combine(root, "duel.png");
+        Charts.Duels(Path.GetFileName(Path.GetFullPath(root)), panels, chart);
+        Console.WriteLine($"\nChart: {chart}");
+    }
+
+    /// <summary>Rounds before choosing the sign: a tiny negative number is shown as 0.00.</summary>
+    public static string Signed(double value) => $"{Math.Round(value, 2) + 0.0:+0.00;-0.00;0.00}";
+
     private static string[] Choose(Recipe recipe, IEnumerable<string> known, string[]? columns)
     {
         if (columns is null)

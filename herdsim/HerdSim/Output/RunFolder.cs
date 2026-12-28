@@ -14,7 +14,7 @@ namespace HerdSim.Output;
 /// </summary>
 public sealed class RunFolder(string path)
 {
-    private const string RecipeFile = "recipe.json", MetricsFile = "metrics.csv", AssaysFile = "assays.csv", SummaryFile = "summary.json";
+    private const string RecipeFile = "recipe.json", MetricsFile = "metrics.csv", AssaysFile = "assays.csv", SummaryFile = "summary.json", DuelFile = "duel.csv";
     private const string GenomeMagic = "HERDSIM1", CheckpointPrefix = "gen-";
     public const string FinalGenomes = "final";
 
@@ -34,7 +34,7 @@ public sealed class RunFolder(string path)
     /// <summary>Deletes the files a run writes, and nothing else that may be in the folder.</summary>
     public static void Clear(string path)
     {
-        foreach (string name in new[] { RecipeFile, MetricsFile, AssaysFile, SummaryFile })
+        foreach (string name in new[] { RecipeFile, MetricsFile, AssaysFile, SummaryFile, DuelFile })
             File.Delete(Path.Combine(path, name));
         foreach (string file in Directory.EnumerateFiles(path, $"assays-{CheckpointPrefix}*.csv").ToList())
             File.Delete(file);
@@ -72,6 +72,17 @@ public sealed class RunFolder(string path)
             text.Append(r.Name).Append(',').AppendJoin(',', new[] { r.HazardRatio, r.Low, r.High }.Select(Number)).Append(',')
                 .AppendJoin(',', Tally.Columns.Select(c => Number(c.Value(r.Total)))).AppendLine();
         File.WriteAllText(At(genomes == FinalGenomes ? AssaysFile : $"assays-{genomes}.csv"), text.ToString());
+    }
+
+    /// <summary>One row for every pair of generations that met.</summary>
+    public void SaveDuel(Duel duel)
+    {
+        var text = new StringBuilder("predators,prey,preyScore,").AppendJoin(',', Tally.Columns.Select(c => c.Name)).AppendLine();
+        for (int predators = 0; predators < duel.Generations.Count; predators++)
+            for (int prey = 0; prey < duel.Generations.Count; prey++)
+                text.Append(duel.Generations[predators]).Append(',').Append(duel.Generations[prey]).Append(',').Append(Number(duel.PreyScores[predators, prey])).Append(',')
+                    .AppendJoin(',', Tally.Columns.Select(c => Number(c.Value(duel.Totals[predators, prey])))).AppendLine();
+        File.WriteAllText(At(DuelFile), text.ToString());
     }
 
     public void SaveSummary(Summary summary) =>
@@ -140,6 +151,9 @@ public sealed class RunFolder(string path)
         return names.Select((name, k) => (name, values: rows.Select(r => double.TryParse(r[k], CultureInfo.InvariantCulture, out double v) ? v : double.NaN).ToArray()))
             .ToDictionary(c => c.name, c => c.values);
     }
+
+    /// <summary>The generations with saved genomes, oldest first. The final genomes are not among them.</summary>
+    public List<int> Checkpoints() => [.. SavedGenomes().Select(CheckpointGeneration).OfType<int>().Order()];
 
     private IEnumerable<string> SavedGenomes() => Directory.Exists(At("genomes"))
         ? Directory.EnumerateFiles(At("genomes"), "*.bin").Select(f => Path.GetFileNameWithoutExtension(f)!).Order()

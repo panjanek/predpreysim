@@ -30,6 +30,7 @@ into a video.
 | `sweep <sweep.json>` | Evolves many variants of a recipe, each with several seeds, side by side. |
 | `report <folder>` | Table and PNG chart: one run over time, or a comparison of every run in the folder. |
 | `assay <run>` | Repeats the assays (below) with more worlds, for tighter intervals; `--genomes gen-00100` tests an earlier generation. |
+| `duel <folder>` | Pits predators of every saved generation against prey of every saved generation, in one run or in every run of a folder. Shows whether both species improve or go round in circles, which a steady catch hides. |
 | `render <run>` | PNG frames of the evolved creatures; `--genomes gen-00100` shows an earlier generation. |
 | `check <recipe.json>` | Validates a recipe and prints it with every setting filled in. |
 
@@ -92,7 +93,8 @@ A sweep names a base recipe, seeds, `variants` (named sets of settings) and `var
 | `metrics.csv` | One row per generation. While species train apart, it mixes evolved creatures and their scripted opponents. |
 | `assays.csv` | All metrics for every assay. |
 | `recipe.json` | The complete recipe including the seed. Running it again gives identical results on the same machine. |
-| `genomes/` | Final genomes and checkpoints, for `render` and `assay`. |
+| `genomes/` | Final genomes and checkpoints, for `render`, `assay` and `duel`. |
+| `duel.csv` | Only after `duel`: the prey's score and all metrics for every pair of generations. |
 
 The main measure is `preyDensity`: how many prey are within 30 units of a prey, divided by what random placement would
 give. Prey count as clustered when it averages 3 or more over the last fifth of the generations. They count as herding
@@ -303,6 +305,26 @@ after 350 and after 1,000 generations. The table counts the runs that pass each 
   after 350 generations, and the effect grew in 13 of 15 runs.
 - Packs came to rely more on seeing each other in seeds 101-110, but not in 91-95. One run lost this reliance.
 
+**Both species improve although the catch stays the same.** `herdsim duel runs/one-world-longer` pits predators and prey
+of different generations against each other, here every hundredth one on 128 worlds per pair and run. From the time they first
+meet, in generation 200, predators always catch 0.55-0.64 prey each from prey of their own generation. The result changes when the
+final predators or the final prey take the place of an earlier generation (15 runs, 95% interval):
+
+| Generation | Caught then | Catch of the final predators | Catch from the final prey | Score of the final prey |
+|---|---|---|---|---|
+| 200 | 0.64 | 1.69 times (1.49-1.92) | 0.46 times (0.37-0.57) | +0.16 (0.10 to 0.22) |
+| 300 | 0.63 | 1.22 (1.09-1.37) | 0.67 (0.59-0.76) | +0.13 (0.09 to 0.18) |
+| 500 | 0.61 | 1.12 (1.03-1.21) | 0.81 (0.71-0.92) | +0.08 (0.05 to 0.12) |
+| 700 | 0.58 | 1.03 (0.98-1.08) | 0.92 (0.81-1.04) | +0.04 (0.01 to 0.07) |
+| 900 | 0.58 | 0.97 (0.92-1.02) | 1.03 (0.96-1.10) | 0.00 (-0.02 to 0.02) |
+
+- This is an arms race, not a circle. New predators do not forget how to catch the prey of any generation since they met.
+- It slows down. More than half of the progress comes in the first 100 generations after they meet, and after about generation 700
+  little or none is left, so there is little reason to run this world any longer.
+- The catch alone cannot show progress, and for prey it even misleads. Prey of generation 100 are as hard to catch as the final
+  ones, but they move about three times as fast while they notice nothing. By what evolution selects on, food minus the cost of
+  moving, they score 0.12 lower.
+
 **A final dash pays, but evolution neither finds it nor keeps it.** These tests used the final creatures of the 15 long runs and
 test code that is not part of herdsim. The prey stay as they are, only the predators change. Catch compared with the evolved
 predators, on 512 worlds per run that were not used to choose the variants:
@@ -326,6 +348,11 @@ predators, on 512 worlds per run that were not used to choose the variants:
   reach 1.36 (1.17-1.58), better in all 15 runs.
 - Gentle mutations alone are not enough. In the same 140 generations the evolved predators gain only 5% from them (2-7%). A
   likely reason is that the steps on the way do not pay: a dash without waiting for each other gains little or does harm.
+- Most of the gain is surprise. The table above uses prey that have never met such a pack. In a later test on the same 15 seeds
+  after 350 generations, the hand-written pack caught 1.54 times as much as the evolved predators (1.36-1.73). After the prey had
+  evolved against it for 150 generations, 1.14 times (1.04-1.24) was left.
+- Searching harder does not help either. Evolving predators on in 8 times as many worlds, against prey that stayed as they were,
+  made them catch 1.37 times as much (1.25-1.51). Once the prey could adapt to them, the lead was gone (1.01, 0.96-1.06).
 
 **Mutations that get gentler over time do not bring the dash either** (`sweeps/one-world-gentler.json`). For both species they
 stay at 0.3 until generation 160, when the world is at its hardest, and shrink in steps to 0.05 by generation 310. Each run is
@@ -383,5 +410,5 @@ rows put both kinds of predators against the usual prey:
 - `HerdSim/Recipes`: settings, merging, validation, schedule
 - `HerdSim/Simulation`: one world (`Arena`), split into senses, life (eating, hunting, breeding) and measuring
 - `HerdSim/Brains`: what brains receive and control, and the two brain types. A new creature model implements `IBrain`.
-- `HerdSim/Evolution`: breeding, evaluation, generational and continuous evolution, assays
+- `HerdSim/Evolution`: breeding, evaluation, generational and continuous evolution, assays, duels
 - `HerdSim/Output`, `HerdSim/Commands`: files, verdicts, charts, frames and the command line

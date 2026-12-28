@@ -30,6 +30,20 @@ internal static class Drawing
     public static SKPaint Stroke(SKColor color, float width) =>
         new() { Color = color, IsAntialias = true, IsStroke = true, StrokeWidth = width, StrokeJoin = SKStrokeJoin.Round, StrokeCap = SKStrokeCap.Round };
 
+    /// <summary>One hue from nearly white (0) over blue to dark blue (1), for amounts.</summary>
+    public static SKColor Shade(float share)
+    {
+        const float middle = 0.6f;
+        SKColor pale = SKColor.Parse("#edf4fd"), dark = SKColor.Parse("#0c3d75");
+        share = Math.Clamp(share, 0, 1);
+        return share < middle ? Mix(pale, Blue, share / middle) : Mix(Blue, dark, (share - middle) / (1 - middle));
+        static SKColor Mix(SKColor a, SKColor b, float t)
+        {
+            byte Part(byte from, byte to) => (byte)MathF.Round(from + (to - from) * t);
+            return new SKColor(Part(a.Red, b.Red), Part(a.Green, b.Green), Part(a.Blue, b.Blue));
+        }
+    }
+
     public static void Save(SKBitmap bitmap, string path)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);

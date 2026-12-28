@@ -20,6 +20,10 @@ public static class Command
           herdsim assay <run folder>     repeat the assays, e.g. with more worlds
               --worlds 256
               --genomes final            or a checkpoint such as gen-00100, under the rules of that generation
+          herdsim duel <folder>          predators of every saved generation against prey of every saved generation, for one
+                                         run or all runs in a folder: do both species improve, or go round in circles?
+              --worlds 128               per pair of generations
+              --generations 0,200,300    only these checkpoints and the final creatures (default: all)
           herdsim render <run folder>    PNG frames of the evolved creatures
               --genomes final            or a checkpoint such as gen-00100
               --out <folder>             default: <run folder>/frames
@@ -28,6 +32,7 @@ public static class Command
               --set name=value
 
         For run and sweep: --threads <n> cores to use (default all), --jobs <n> runs at the same time, --overwrite.
+        assay and duel also take --threads.
         """;
 
     public static void Run(string[] words)
@@ -77,6 +82,44 @@ public static class Command
             ReportText.OneRun(new RunFolder(path), columns);
         else
             ReportText.Comparison(path, RunFolder.Find(path), columns);
+    }
+
+    public static void Duel(string[] words)
+    {
+        var a = new Arguments(words, ["worlds", "generations", "threads"], []);
+        string path = a.Single("folder");
+        int worlds = Math.Max(1, a.Number("worlds", 128));
+        int[]? wanted = a.Text("generations") is { } text ? Arguments.List(text, "generations") : null;
+        var folders = RunFolder.IsRun(path) ? [new RunFolder(path)] : RunFolder.Find(path);
+        var lineages = folders.Select(f => Ancestry(f, wanted)).ToList();
+        Console.WriteLine($"{lineages.Count} run(s), {lineages.Sum(l => l.Saved.Count * l.Saved.Count)} pairs of generations, {worlds} worlds each");
+
+        var duels = Evolution.Duel.Run(lineages, worlds, new ParallelOptions { MaxDegreeOfParallelism = Cores(a) });
+        for (int i = 0; i < duels.Count; i++)
+            folders[i].SaveDuel(duels[i]);
+        ReportText.Duels(path, [.. lineages.Zip(duels)]);
+    }
+
+    /// <summary>The creatures of a run's checkpoints and its final ones, to be compared under the final rules.</summary>
+    private static Lineage Ancestry(RunFolder folder, int[]? wanted)
+    {
+        var recipe = new Phases(folder.LoadRecipe()).Final;
+        // A checkpoint of the last generation holds the final genomes once more.
+        var generations = folder.Checkpoints().Where(g => g < recipe.Evolution.Generations - 1).ToList();
+        if (wanted?.Except(generations).ToList() is { Count: > 0 } missing)
+            throw new UserError($"{folder.Location} has no checkpoint of generation {string.Join(", ", missing)}. Available: {string.Join(", ", generations)}");
+        if (wanted is not null) generations = [.. wanted.Order()];
+        if (generations.Count == 0)
+            throw new UserError($"{folder.Location} has no checkpoints, only final genomes. Set output.checkpointEvery and run it again.");
+        List<(string, Genomes)> saved = [.. generations.Select(g => ($"{g}", folder.LoadGenomes(RunFolder.CheckpointName(g)))),
+            (RunFolder.FinalGenomes, folder.LoadGenomes(RunFolder.FinalGenomes))];
+        foreach (var (_, genomes) in saved)
+        {
+            RunFolder.CheckFit(recipe, genomes);
+            if (genomes.Prey.Length == 0 || genomes.Predators.Length == 0)
+                throw new UserError($"In {folder.Location} only one species evolves. A duel needs both.");
+        }
+        return new Lineage(recipe, saved);
     }
 
     public static void Render(string[] words)

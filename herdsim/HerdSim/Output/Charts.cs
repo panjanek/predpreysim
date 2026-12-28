@@ -85,6 +85,40 @@ public static class Charts
         }
     }
 
+    /// <summary>One grid per variant: the more prey the predators of a row catch from the prey of a column, the darker the cell.</summary>
+    public static void Duels(string title, List<(string Name, IReadOnlyList<string> Generations, double[,] Catch)> variants, string path)
+    {
+        const int cellWidth = 40, cellHeight = 28, labels = 44, top = 38, bottom = 24;
+        int across = Math.Min(3, variants.Count), down = (variants.Count + across - 1) / across, most = variants.Max(v => v.Generations.Count);
+        int width = (int)Math.Max(labels + cellWidth * most, 300), height = top + cellHeight * most + bottom + 14;
+        double highest = Math.Max(1e-9, variants.Max(v => v.Catch.Cast<double>().Max()));
+        using var bitmap = Sheet(title, "prey caught per predator, under the rules of the last generation", across, down, width, height, out var canvas);
+        using (canvas)
+        {
+            for (int k = 0; k < variants.Count; k++)
+            {
+                var (name, generations, values) = variants[k];
+                float x = Side + k % across * (width + Gap), y = Header + 14 + k / across * (height + Gap);
+                canvas.Text(name, x, y + 12, 13, Drawing.Ink, bold: true);
+                canvas.Text("rows: predators by generation, columns: prey", x, y + 27, 10.5f, Drawing.Quiet);
+                for (int p = 0; p < generations.Count; p++)
+                {
+                    float middle = y + top + cellHeight * (p + 0.5f) + 4;
+                    canvas.Text(generations[p], x + labels - 6, middle, 11, Drawing.Quiet, SKTextAlign.Right);
+                    canvas.Text(generations[p], x + labels + cellWidth * (p + 0.5f), y + top + cellHeight * generations.Count + 16, 11, Drawing.Quiet, SKTextAlign.Center);
+                    for (int q = 0; q < generations.Count; q++)
+                    {
+                        float share = (float)(values[p, q] / highest), left = x + labels + cellWidth * q;
+                        using var fill = Drawing.Fill(Drawing.Shade(share));
+                        canvas.DrawRect(left + 1, y + top + cellHeight * p + 1, cellWidth - 2, cellHeight - 2, fill);
+                        canvas.Text($"{values[p, q]:F2}", left + cellWidth / 2f, middle, 11, share > 0.6f ? SKColors.White : Drawing.Ink, SKTextAlign.Center);
+                    }
+                }
+            }
+            Drawing.Save(bitmap, path);
+        }
+    }
+
     private static SKBitmap Sheet(string title, string subtitle, int across, int down, int width, int height, out SKCanvas canvas)
     {
         var bitmap = new SKBitmap(2 * Side + across * width + (across - 1) * Gap, Header + down * height + (down - 1) * Gap + Side);

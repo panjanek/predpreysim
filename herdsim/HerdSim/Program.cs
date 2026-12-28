@@ -11,6 +11,7 @@ try
         case "run": Command.Run(args[1..]); break;
         case "sweep": Command.Sweep(args[1..]); break;
         case "assay": Command.Assay(args[1..]); break;
+        case "duel": Command.Duel(args[1..]); break;
         case "report": Command.Report(args[1..]); break;
         case "render": Command.Render(args[1..]); break;
         case "check": Command.Check(args[1..]); break;

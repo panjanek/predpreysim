@@ -198,6 +198,47 @@ public class EvolutionTests
 
     [TestCase("generational")]
     [TestCase("continuous")]
+    public void A_duel_puts_predators_of_one_generation_against_prey_of_another(string mode)
+    {
+        var recipe = Small(("evolution.mode", mode), ("evolution.generations", 2));
+        Genomes old = Experiment.Run(recipe, new Log(), Make.Threads), young = Experiment.Run(RecipeLoader.With(recipe, [new("seed", 9)]), new Log(), Make.Threads);
+        var duel = Duel.Run([new Lineage(recipe, [("0", old), ("final", young)])], 6, Make.Threads).Single();
+
+        IBrain prey = Brain.Create(recipe.Prey), predator = Brain.Create(recipe.Predator);
+        var expected = Evaluation.Run(recipe, prey, predator, new Genomes(old.Prey, young.Predators), 6, Rng.Seed(recipe.Seed, 888_888), Make.Threads);
+        foreach (var count in Enum.GetValues<Count>())
+            Assert.That(duel.Totals[1, 0][count], Is.EqualTo(expected.Total()[count]), $"{count} of young predators against old prey");
+        Assert.That(duel.Totals[0, 1][Count.PreySteps], Is.Not.EqualTo(duel.Totals[1, 0][Count.PreySteps]), "the other way round is another duel");
+        Assert.That(double.IsNaN(duel.PreyScores[0, 0]), Is.EqualTo(mode == "continuous"));
+        if (mode == "generational")
+            Assert.That(duel.PreyScores[1, 0], Is.EqualTo(expected.Arenas.Average(a => a.Fitness.Take(recipe.Prey.Count).Average())).Within(1e-6));
+    }
+
+    [Test]
+    public void Catches_are_compared_even_if_one_side_catches_nothing()
+    {
+        Tally Kills(int kills) => new() { [Count.Kills] = kills, [Count.PredatorsAtStart] = 10 };
+        var duel = new Duel(["0", "final"], new[,] { { Kills(0), Kills(2) }, { Kills(12), Kills(7) } }, new double[2, 2]);
+        Assert.That(duel.Catch(1, 0), Is.EqualTo(1.2));
+        Assert.That(duel.CatchRatio((1, 0), (0, 0)), Is.EqualTo(25).Within(1e-9));
+        Assert.That(duel.CatchRatio((0, 1), (1, 1)), Is.EqualTo(1.0 / 3).Within(1e-9));
+    }
+
+    [Test]
+    public void Averages_over_runs_come_with_a_95_percent_interval()
+    {
+        var (mean, low, high) = Statistics.Average([1, 2, 3, 4, 5]); // standard error 0.7071, Student's t for 4 degrees of freedom 2.776
+        Assert.That(new[] { mean, low, high }, Is.EqualTo(new[] { 3, 1.037, 4.963 }).Within(0.001));
+        var ratio = Statistics.AverageRatio([0.5, 2]);
+        Assert.That(ratio.Mean, Is.EqualTo(1).Within(1e-9), "half and twice cancel out");
+        Assert.That(ratio.Low * ratio.High, Is.EqualTo(1).Within(1e-9));
+        var single = Statistics.AverageRatio([3]);
+        Assert.That(single.Mean, Is.EqualTo(3).Within(1e-9));
+        Assert.That(single.Low, Is.NaN, "one run says nothing about the spread between runs");
+    }
+
+    [TestCase("generational")]
+    [TestCase("continuous")]
     public void Assays_compare_the_same_worlds(string mode)
     {
         var recipe = Small(("evolution.mode", mode), ("signals.enabled", true), ("evolution.generations", 2));

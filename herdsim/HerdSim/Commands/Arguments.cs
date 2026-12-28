@@ -59,17 +59,19 @@ public sealed class Arguments
         return settings;
     }
 
+    public static int[] Seeds(string text) => List(text, "seeds");
+
     /// <summary>Parses lists such as 1-4,7.</summary>
-    public static int[] Seeds(string text)
+    public static int[] List(string text, string what)
     {
-        var seeds = new List<int>();
+        var numbers = new List<int>();
         foreach (string part in text.Split(','))
         {
             var ends = part.Split('-');
             if (ends.Length > 2 || !int.TryParse(ends[0], out int from) || !int.TryParse(ends[^1], out int to) || to < from)
-                throw new UserError($"Cannot read seeds \"{text}\". Use for example 1-4,7.");
-            seeds.AddRange(Enumerable.Range(from, to - from + 1));
+                throw new UserError($"Cannot read {what} \"{text}\". Use for example 1-4,7.");
+            numbers.AddRange(Enumerable.Range(from, to - from + 1));
         }
-        return [.. seeds.Distinct()];
+        return [.. numbers.Distinct()];
     }
 }

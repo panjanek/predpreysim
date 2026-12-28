@@ -106,6 +106,53 @@ public class CommandTests
     }
 
     [Test]
+    public void A_duel_pairs_all_saved_generations_of_one_run_or_many()
+    {
+        var (folder, recipe) = Prepare();
+        string results = Path.Combine(folder, "out"), run = Path.Combine(results, "seed-1"), table = Path.Combine(run, "duel.csv");
+        Command.Run([recipe, "--seeds", "1-2", "--out", results]);
+        string[] Pairs() => [.. File.ReadLines(table).Skip(1).Select(l => string.Join('-', l.Split(',')[..2]))];
+
+        Command.Duel([run, "--worlds", "3"]);
+        Assert.That(Pairs(), Is.EqualTo(new[] { "0-0", "0-3", "0-final", "3-0", "3-3", "3-final", "final-0", "final-3", "final-final" }));
+        Assert.That(File.Exists(Path.Combine(run, "duel.png")));
+        string first = File.ReadAllText(table);
+        Command.Duel([results, "--worlds", "3", "--threads", "1"]);
+        Assert.That(File.ReadAllText(table), Is.EqualTo(first), "neither other runs nor the number of threads change a run's results");
+        Assert.That(File.Exists(Path.Combine(results, "seed-2", "duel.csv")) && File.Exists(Path.Combine(results, "duel.png")));
+
+        Command.Duel([run, "--worlds", "3", "--generations", "3"]);
+        Assert.That(Pairs(), Is.EqualTo(new[] { "3-3", "3-final", "final-3", "final-final" }));
+        Assert.That(() => Command.Duel([run, "--generations", "3-4"]), Throws.TypeOf<UserError>().With.Message.Contains("generation 4").And.Message.Contains("0, 3"));
+
+        Command.Run([recipe, "--seeds", "1", "--out", results, "--overwrite"]);
+        Assert.That(File.Exists(table), Is.False, "results of a replaced run are removed");
+    }
+
+    [Test]
+    public void A_duel_leaves_out_a_checkpoint_that_equals_the_final_creatures()
+    {
+        var (folder, recipe) = Prepare();
+        Command.Run([recipe, "--out", folder, "--set", "evolution.generations=4"]);
+        Command.Duel([Path.Combine(folder, "seed-1"), "--worlds", "1"]);
+        Assert.That(File.ReadLines(Path.Combine(folder, "seed-1", "duel.csv")).Skip(1).Select(l => l.Split(',')[1]).Distinct(), Is.EqualTo(new[] { "0", "final" }));
+    }
+
+    [TestCase("predator.scripted=3", "only one species")]
+    [TestCase("output.checkpointEvery=0", "no checkpoints")]
+    public void A_duel_explains_what_is_missing(string setting, string message)
+    {
+        var (folder, recipe) = Prepare();
+        Command.Run([recipe, "--out", folder, "--set", setting]);
+        Assert.That(() => Command.Duel([Path.Combine(folder, "seed-1")]), Throws.TypeOf<UserError>().With.Message.Contains(message));
+    }
+
+    [TestCase(0.126, "+0.13")]
+    [TestCase(-0.5, "-0.50")]
+    [TestCase(-0.001, "0.00")]
+    public void Differences_are_shown_with_their_sign(double value, string text) => Assert.That(ReportText.Signed(value), Is.EqualTo(text));
+
+    [Test]
     public void Genomes_survive_saving_including_an_empty_species()
     {
         var folder = new RunFolder(Make.TemporaryFolder());

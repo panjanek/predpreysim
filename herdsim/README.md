@@ -295,10 +295,34 @@ after 350 and after 1,000 generations. The table counts the runs that pass each 
   earlier ratio, 95% interval 0.89-1.28).
 - Predators never creep. Compared with their pace close by, their approach stays the same (0.98 times, 0.94-1.02). In most runs
   it is as slow as in the stalking world, about 0.3 of top speed, but the final dash is missing: close by they move at about
-  0.4, there at 0.55. Why they do not dash is not known.
+  0.4, there at 0.55. The next section shows why.
 - Time does make predators rely more on not being noticed. When noticed early they catch 0.53-0.69 as much, against 0.56-0.84
   after 350 generations, and the effect grew in 13 of 15 runs.
 - Packs came to rely more on seeing each other in seeds 101-110, but not in 91-95. One run lost this reliance.
+
+**A final dash pays, but evolution neither finds it nor keeps it.** These tests used the final creatures of the 15 long runs and
+test code that is not part of herdsim. The prey stay as they are, only the predators change. Catch compared with the evolved
+predators, on 512 worlds per run that were not used to choose the variants:
+
+| Predators | Catch | 95% interval |
+|---|---|---|
+| Evolved, but approach at most at 0.2 of top speed | 0.64 | 0.54-0.75 |
+| Evolved, but dash from 30 units away | 0.75 | 0.64-0.87 |
+| Evolved, but wait for each other and dash from 20 with a mate close by | 1.15 | 1.07-1.23 |
+| Hand-written pack that approaches at 0.3 and waits, no dash | 1.07 | 0.95-1.20 |
+| The same pack, dashing together from 20 | 1.47 | 1.31-1.65 |
+
+- A dash helps only if the pack arrives together, because a kill needs two bites in the same step.
+- Creeping slower than 0.3 wastes time. Even the best pack found would fail the stalking verdict, so in this world the verdict
+  asks for something that does not pay.
+- Noisy selection is not the main reason. Each predator is judged on two worlds, and two such evaluations hardly agree
+  (correlation 0.04). But with 8 or 32 worlds each and the same computing time, evolution does no better.
+- Mutations are too coarse to keep a dash. A brain of the same size that was taught to copy the best pack catches 1.16 times as
+  much as the evolved ones. One round of mutation at the usual `evolution.mutationSize` of 0.3 cuts that to 0.75, while it does
+  not harm the evolved predators. After 140 more generations the taught ones reach 0.92 (0.79-1.07). With a size of 0.05 they
+  reach 1.36 (1.17-1.58), better in all 15 runs.
+- Gentle mutations alone are not enough. In the same 140 generations the evolved predators gain only 5% from them (2-7%). A
+  likely reason is that the steps on the way do not pay: a dash without waiting for each other gains little or does harm.
 
 ## Code
 

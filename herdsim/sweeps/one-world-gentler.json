@@ -1,0 +1,29 @@
+{
+  "name": "one-world-gentler",
+  "description": "Do predators learn to dash together when mutations get gentler over time?",
+  "recipe": "../recipes/one-world.json",
+  // The seeds of one-world-longer.json.
+  "seeds": [91, 92, 93, 94, 95, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110],
+  "variants": {
+    "one-world": {},
+    // The recipe's own schedule, then smaller and smaller mutations once the world is at its hardest.
+    "gentler": {
+      "schedule": [
+        { "generation": 0, "set": { "attack.bites": 1 } },
+        { "generation": 40, "set": { "attack.bites": 2, "attack.healingSteps": 400 } },
+        { "generation": 57, "set": { "attack.healingSteps": 300 } },
+        { "generation": 74, "set": { "attack.healingSteps": 200 } },
+        { "generation": 91, "set": { "attack.healingSteps": 140 } },
+        { "generation": 108, "set": { "attack.healingSteps": 100 } },
+        { "generation": 125, "set": { "attack.healingSteps": 75 } },
+        { "generation": 142, "set": { "attack.healingSteps": 55 } },
+        { "generation": 159, "set": { "attack.healingSteps": 40 } },
+        { "generation": 160, "set": { "evolution.mutationSize": 0.2 } },
+        { "generation": 200, "set": { "evolution.mutationSize": 0.14 } },
+        { "generation": 240, "set": { "evolution.mutationSize": 0.1 } },
+        { "generation": 280, "set": { "evolution.mutationSize": 0.07 } },
+        { "generation": 310, "set": { "evolution.mutationSize": 0.05 } }
+      ]
+    }
+  }
+}

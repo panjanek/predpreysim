@@ -327,6 +327,30 @@ predators, on 512 worlds per run that were not used to choose the variants:
 - Gentle mutations alone are not enough. In the same 140 generations the evolved predators gain only 5% from them (2-7%). A
   likely reason is that the steps on the way do not pay: a dash without waiting for each other gains little or does harm.
 
+**Mutations that get gentler over time do not bring the dash either** (`sweeps/one-world-gentler.json`). For both species they
+stay at 0.3 until generation 160, when the world is at its hardest, and shrink in steps to 0.05 by generation 310. Each run is
+compared with its twin from the same seed, which is identical until then. The first three rows put both kinds of predators
+against the usual prey, on 512 new worlds per run:
+
+| 15 runs, 350 generations | Always 0.3 | Gentler |
+|---|---|---|
+| Prey caught per predator | 0.61 | 0.51 |
+| Bites per kill | 7.2 | 9.8 |
+| Pace close to prey, share of top speed | 0.49 | 0.51 |
+| Pack hunting, verdict | 15 of 15 | 10 of 15 |
+| Escaping together, verdict | 7 of 15 | 10 of 15 |
+| Stalking, verdict | 0 of 15 | 0 of 15 |
+| Clear effects of all three | 14 of 15 | 7 of 15 |
+
+- The gentler predators catch 0.81 times as much (95% interval 0.68-0.96), and 0.80 times on another set of worlds. Their pace
+  close by does not change (1.03 times, 0.94-1.12).
+- Learning to bite together stalls. After generation 160 the usual predators go from 12.9 to 7.2 bites per kill, the gentler ones
+  only to 9.7. They come to rely less on seeing each other and more on not being noticed.
+- More prey pass the escaping verdict mainly because unaware prey walk more slowly (0.76 times, 0.64-0.90). Warned prey are not
+  clearly faster (1.11 times, 0.98-1.25), and seeing movement late clearly harms them in 11 runs instead of 14.
+- There was no dash to keep. During the first 200 generations predators move at about 0.6 of top speed both far from prey and
+  close by. In the stalking world they creep and speed up close by after about 60 generations.
+
 ## Code
 
 - `HerdSim/Recipes`: settings, merging, validation, schedule

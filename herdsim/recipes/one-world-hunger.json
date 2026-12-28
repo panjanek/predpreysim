@@ -1,0 +1,7 @@
+{
+  "extends": "one-world-long-lives.json",
+  "name": "one-world-hunger",
+  "description": "The combined world with longer lives, in which prey starve unless they graze",
+  // Prey must graze for about 30% of their lives. Twice as much, preyMeal 300, ends herds and escaping together.
+  "hunger": { "preyLasts": 600, "preyMeal": 150 }
+}

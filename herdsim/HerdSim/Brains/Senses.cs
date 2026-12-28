@@ -26,7 +26,7 @@ public static class Senses
     public const int Scent = 40;
     /// <summary>Predator: busy with a kill. Prey: inside a refuge.</summary>
     public const int Body = 46;
-    /// <summary>Energy level, continuous mode only.</summary>
+    /// <summary>Energy level in continuous mode. Otherwise how full a prey is, from 0 (starved) to 1, if prey can go hungry.</summary>
     public const int Energy = 47;
     /// <summary>Size without the senses below. Brains that lack them do not carry genes for them. A multiple of 8 for vector instructions.</summary>
     public const int BasicCount = 48;

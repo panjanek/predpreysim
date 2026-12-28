@@ -17,6 +17,7 @@ public sealed class Recipe
     public int Seed { get; set; } = 1;
     public WorldRecipe World { get; set; } = new();
     public FoodRecipe Food { get; set; } = new();
+    public HungerRecipe Hunger { get; set; } = new();
     public HidingRecipe Hiding { get; set; } = new();
     public VigilanceRecipe Vigilance { get; set; } = new();
     public AttackRecipe Attack { get; set; } = new();
@@ -59,6 +60,20 @@ public sealed class FoodRecipe
     /// <summary>0 scatters items over the whole arena; otherwise they grow in this many round patches.</summary>
     public int Patches { get; set; } = 0;
     public float PatchRadius { get; set; } = 40;
+}
+
+/// <summary>
+/// Prey that must eat to live, in generational mode. They eat while they graze: slower than half their top speed and not hiding.
+/// They feel how full they are. Scripted prey never go hungry.
+/// </summary>
+public sealed class HungerRecipe
+{
+    /// <summary>Steps until a full prey at rest starves. 0 = prey never go hungry.</summary>
+    public int PreyLasts { get; set; } = 0;
+    /// <summary>Steps of grazing that fill an empty prey. Together with preyLasts it decides how much of their lives prey must graze.</summary>
+    public int PreyMeal { get; set; } = 150;
+    /// <summary>How much faster hunger grows at top speed: 2 = three times as fast. Grows with the square of speed.</summary>
+    public float Activity { get; set; } = 2;
 }
 
 public sealed class HidingRecipe

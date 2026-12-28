@@ -38,6 +38,22 @@ public sealed partial class Arena
         }
     }
 
+    /// <summary>Evolved prey burn what they ate, and eat again while they graze.</summary>
+    private void GetHungry()
+    {
+        var rules = _recipe.Hunger;
+        for (int i = 0; i < PreySlots; i++)
+        {
+            if (!Alive[i] || Genomes[i] is null) continue;
+            Fed[i] -= (1 + rules.Activity * Pace[i] * Pace[i]) / rules.PreyLasts;
+            if (Pace[i] < HeadUpPace && !Hidden[i])
+                Fed[i] = MathF.Min(1, Fed[i] + FreshGrass(Pace[i]) / rules.PreyMeal);
+            if (Fed[i] > 0) continue;
+            Leave(i);
+            Tally[Count.Starved]++;
+        }
+    }
+
     private void Hunt()
     {
         int predators = Slots - PredatorStart;

@@ -15,7 +15,7 @@ public static class Assays
 {
     public const string Unchanged = "unchanged", PreyBlind = "preyBlindToEachOther", PredatorsBlind = "predatorsBlindToEachOther",
         Deaf = "deaf", DelayedSignals = "delayedSignals", PreyBlindToMotion = "preyBlindToMotion", DelayedMotion = "delayedMotion",
-        TargetMotionUnseen = "targetMotionUnseen", AlwaysNoticed = "alwaysNoticed", PackPrefix = "packOf";
+        TargetMotionUnseen = "targetMotionUnseen", AlwaysNoticed = "alwaysNoticed", PreyFeelStarved = "preyFeelStarved", PreyFeelFull = "preyFeelFull", PackPrefix = "packOf";
 
     public static readonly int[] PackSizes = [1, 2, 4, 6];
 
@@ -53,6 +53,11 @@ public static class Assays
             Assay(TargetMotionUnseen, new Handicap { PredatorsBlindToTargetMotion = true });
         if (recipe.Vigilance.StillVisibility < 1)
             Assay(AlwaysNoticed, new Handicap { AlwaysNoticed = true });
+        if (recipe.Hunger.PreyLasts > 0 && recipe.Prey.Count > recipe.Prey.Scripted)
+        {
+            Assay(PreyFeelStarved, new Handicap { PreyFeel = 0.15f });
+            Assay(PreyFeelFull, new Handicap { PreyFeel = 0.95f });
+        }
         Assay("noPredators", predators: 0);
         if (recipe.Evolution.Mode == EvolutionMode.Continuous)
             return results; // births and deaths change the number of predators anyway

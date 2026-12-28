@@ -1,0 +1,8 @@
+{
+  "name": "one-world-hunger",
+  "description": "How much must prey eat before herds and escaping together disappear?",
+  "recipe": "../recipes/one-world-hunger.json",
+  // Prey must graze for about 15%, 30% and 59% of their lives. The world without hunger is long-lives in one-world-lives.json.
+  "seeds": [101, 102, 103, 104],
+  "vary": { "hunger.preyMeal": [75, 150, 300] }
+}

@@ -259,8 +259,8 @@ public class EvolutionTests
     public void Assays_test_every_new_sense_a_recipe_uses_and_no_other()
     {
         string[] Names(Recipe recipe) => [.. Assays.Run(recipe, Experiment.Run(recipe, new Log(), Make.Threads), 4, Make.Threads).Select(r => r.Name)];
-        string[] special = [Assays.PreyBlindToMotion, Assays.DelayedMotion, Assays.TargetMotionUnseen, Assays.AlwaysNoticed];
+        string[] special = [Assays.PreyBlindToMotion, Assays.DelayedMotion, Assays.TargetMotionUnseen, Assays.AlwaysNoticed, Assays.PreyFeelStarved, Assays.PreyFeelFull];
         Assert.That(Names(Small(("evolution.generations", 1))).Intersect(special), Is.Empty);
-        Assert.That(Names(Small(("evolution.generations", 1), ("prey.seesNeighbourMotion", true), ("predator.tracksMotion", true), ("vigilance.stillVisibility", 0.5))).Intersect(special), Is.EqualTo(special));
+        Assert.That(Names(Small(("evolution.generations", 1), ("prey.seesNeighbourMotion", true), ("predator.tracksMotion", true), ("vigilance.stillVisibility", 0.5), ("hunger.preyLasts", 200))).Intersect(special), Is.EqualTo(special));
     }
 }

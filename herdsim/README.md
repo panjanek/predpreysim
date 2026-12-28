@@ -58,6 +58,8 @@ are errors, and a recipe can build on another one:
 - `world`, `food`, `hiding`: size, edges, grazing or food items (optionally in patches), hiding anywhere or in refuges,
   time needed to settle. With `grazingPace` prey must keep walking to find fresh grass; without it, prey that evolve
   together with their predators may simply stand still.
+- `hunger`: prey that starve unless they graze, and feel how full they are. The settings decide how much of their lives they
+  must graze
 - `vigilance`: what keeps prey from noticing predators: grazing with the head down, and predators that move slowly. With
   `headDownSight` prey still notice what is close while their head is down
 - `attack`: confusion by crowds, handling time after a kill, tough prey that need several bites and heal, bonus for
@@ -115,8 +117,9 @@ generations and an assay whose 95% interval shows that its owners depend on it:
 | `packHunting` | Predators catch more per head in a pack than alone. | They catch less when they cannot see each other. |
 
 **Assays** rerun the evolved creatures with one thing changed (prey that cannot see each other, deaf prey, signals or
-movement seen 150 steps late, hunters that cannot see their prey's movement, fewer or more predators) from the same
-starting positions, and compare the prey's death rate. Below 1, predators catch less.
+movement seen 150 steps late, hunters that cannot see their prey's movement, hungry prey that always feel starved or always
+feel full, fewer or more predators) from the same starting positions, and compare the prey's death rate. Only deaths by
+predators count. Below 1, predators catch less.
 They show whether a behaviour really protects, which density alone cannot. Continuous worlds first settle for four
 epochs. Judge results by several seeds: single runs vary a lot.
 
@@ -353,6 +356,42 @@ generations. In a test outside herdsim, the final creatures of the variants met 
   29% of their top speed instead of 19%, so warned ones no longer move 1.5 times as fast.
 - Herds seem to appear more often, in 6 of 15 runs against 1, but that is mostly the time prey have to gather: in lives of
   2,100 steps the usual prey herd in 4 of 15 runs too. Compare densities only between lives of the same length.
+
+**Mild hunger makes prey weigh food against danger** (`recipes/one-world-hunger.json`, 15 seeds, 350 generations). In the world
+with longer lives, a full prey now starves after 600 steps at rest and three times sooner at top speed, and 150 steps of grazing
+fill an empty one. Prey graze whenever they move slower than half their top speed, mostly with their heads down.
+
+- In a test outside herdsim, half of the final prey in each world were made to feel starved, the other half full. With a predator
+  within 40 units, those that felt starved grazed 71% of the time, the others 49%, a difference in the same direction in all 15
+  runs. They were caught 4.4 times as often (3.4-5.9).
+- Prey depend on their own sense of hunger. Those that always feel starved are caught 4.6 times as often as usual (3.4-6.2,
+  clearly more in all 15 runs). Those that always feel full are caught 1.35 times as often (1.15-1.57, clearly in 10 runs), and
+  9.5 of 24 starve instead of 1.0.
+- Most of the collective behaviour stays, but packs matter less. Runs out of 15 with a clear effect, and the change of the death
+  rate (95% interval over the runs), all in lives of 2,100 steps and 512 worlds per assay:
+
+| | Without hunger | With hunger |
+|---|---|---|
+| Escaping together: prey see movement late | 13, 1.26 (1.17-1.36) | 12, 1.21 (1.10-1.33) |
+| Approaching unnoticed: predators noticed early | 15, 0.49 (0.44-0.55) | 15, 0.57 (0.50-0.65) |
+| Hunting in packs: predators blind to each other | 15, 0.39 (0.29-0.54) | 13, 0.67 (0.54-0.82) |
+| All three | 13 | 10 |
+| Herds | 6 | 5 |
+
+- This strength of hunger was chosen on four of the 15 seeds. On the other 11, all three effects are clear in 8 runs, against 9
+  without hunger.
+- The dose decides (`sweeps/one-world-hunger.json`, 4 seeds). The share of its life a prey must graze is worked out for one that
+  walks at 0.3 of its top speed. By chance, these four seeds are among the best ones without hunger:
+
+| `hunger.preyMeal` | Must graze | Escaping together, clear effect | Herds | Caught per predator | Starved per world |
+|---|---|---|---|---|---|
+| No hunger | - | 4 of 4 | 3 of 4 | 0.52 | - |
+| 75 | 15% | 3 of 4 | 1 of 4 | 0.53 | 0.1 |
+| 150 | 30% | 3 of 4 | 1 of 4 | 0.61 | 0.7 |
+| 300 | 59% | 2 of 4 | 0 of 4 | 1.59 | 2.9 |
+
+- Trials on the same four seeds with test code that is not part of herdsim: predators that starve too ignored how hungry they
+  were, and neither grass that runs out nor letting prey stand and watch instead of grazing made a visible difference.
 
 **A final dash pays, but evolution neither finds it nor keeps it.** These tests used the final creatures of the 15 long runs and
 test code that is not part of herdsim. The prey stay as they are, only the predators change. Catch compared with the evolved

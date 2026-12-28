@@ -20,6 +20,8 @@ public readonly record struct Handicap
     public bool PredatorsBlindToTargetMotion { get; init; }
     /// <summary>Prey notice slow predators as early as fast ones.</summary>
     public bool AlwaysNoticed { get; init; }
+    /// <summary>What hungry prey feel instead of how full they are, from 0 (starved) to 1. They still get hungry.</summary>
+    public float? PreyFeel { get; init; }
 }
 
 /// <summary>The brains and genomes that enter a world. A null genome means a scripted creature.</summary>
@@ -82,6 +84,8 @@ public sealed partial class Arena
     public float[] Stamina { get; }
     /// <summary>From 0 (dead) to 1. Only prey are ever wounded.</summary>
     public float[] Health { get; }
+    /// <summary>From 0 (starved) to 1 (full). Stays at 1 in creatures that never go hungry.</summary>
+    public float[] Fed { get; }
     public float[]?[] Genomes { get; }
     public float[] ItemX { get; }
     public float[] ItemY { get; }
@@ -116,7 +120,7 @@ public sealed partial class Arena
         (_fastMemory, _slowMemory) = (new float[padded], new float[padded]);
         (_nextLoudness, _nextHidden, _involuntary) = (new float[padded], new bool[padded], new bool[padded]);
         (_still, _seesPredator) = (new int[padded], new bool[padded]);
-        (Pace, Stamina, Health) = (new float[padded], new float[padded], new float[padded]);
+        (Pace, Stamina, Health, Fed) = (new float[padded], new float[padded], new float[padded], new float[padded]);
         ItemX = Filled(RoundUp(recipe.Food.Items), float.NaN);
         ItemY = Filled(RoundUp(recipe.Food.Items), float.NaN);
         _foundCapacity = Math.Max(padded, ItemX.Length) + 8;
@@ -157,6 +161,8 @@ public sealed partial class Arena
         PushApart(PredatorStart, Alive.Length, _recipe.Predator.BodyRadius);
         Eat();
         Hunt();
+        if (_recipe.Hunger.PreyLasts > 0)
+            GetHungry();
         if (_continuous)
             LiveAndBreed();
         if (Scent != null)
@@ -189,7 +195,7 @@ public sealed partial class Arena
         (X[slot], Y[slot], Heading[slot]) = (x, y, _rng.Range(-MathF.PI, MathF.PI));
         (Fitness[slot], Energy[slot], Age[slot], Busy[slot], _still[slot]) = (0, energy, 0, 0, 0);
         (Hidden[slot], Loudness[slot]) = (false, 0);
-        (Pace[slot], Stamina[slot], Health[slot]) = (0, 1, 1);
+        (Pace[slot], Stamina[slot], Health[slot], Fed[slot]) = (0, 1, 1, 1);
         _involuntary[slot] = _recipe.Signals.InvoluntaryShare >= 1 || _rng.Chance(_recipe.Signals.InvoluntaryShare);
         // Different starting moods let clones take different roles.
         (_fastMemory[slot], _slowMemory[slot]) = (_rng.Range(-1, 1), _rng.Range(-1, 1));
@@ -241,6 +247,8 @@ public sealed partial class Arena
             senses[Senses.Bias] = 1;
             if (_continuous)
                 senses[Senses.Energy] = Energy[i] / _recipe.Ecology.BirthEnergy;
+            else if (prey && _recipe.Hunger.PreyLasts > 0)
+                senses[Senses.Energy] = _handicap.PreyFeel ?? Fed[i];
 
             var species = prey ? _recipe.Prey : _recipe.Predator;
             if (species.SprintSteps > 0)

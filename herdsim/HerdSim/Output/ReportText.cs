@@ -163,6 +163,7 @@ public static class ReportText
                 .. recipe.Prey.SeesNeighbourMotion ? new[] { "paceWarned", "paceUnaware" } : [],
                 .. recipe.Vigilance.StillVisibility < 1 ? new[] { "huntPaceMiddle", "huntPaceClose" } : [],
                 .. recipe.Hiding.Mode != HidingMode.None ? new[] { "hidingThreatened", "hidingCalm" } : [],
+                .. recipe.Hunger.PreyLasts > 0 ? new[] { "preyAlive", "starved" } : [],
                 .. recipe.Evolution.Mode == EvolutionMode.Continuous ? new[] { "preyAlive", "predatorsAlive", "newcomers" } : []];
         var unknown = columns.Except(known).ToList();
         return unknown.Count == 0 ? columns : throw new UserError($"Unknown columns: {string.Join(", ", unknown)}. Known: {string.Join(", ", known)}");

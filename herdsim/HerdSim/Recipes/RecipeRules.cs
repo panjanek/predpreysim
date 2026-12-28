@@ -13,6 +13,9 @@ public static class RecipeRules
         Check(r.Prey.Count > 0, "prey.count must be positive.");
         Check(r.Food.PastureIncome > 0 || r.Food.Items > 0, "prey have nothing to eat: set food.pastureIncome or food.items.");
         Check(r.Food.GrazingPace is >= 0 and <= 1, "food.grazingPace must be between 0 and 1.");
+        Check(r.Hunger.PreyLasts >= 0 && r.Hunger.PreyMeal > 0 && r.Hunger.Activity >= 0, "hunger.preyLasts and hunger.activity cannot be negative, hunger.preyMeal must be positive.");
+        Check(r.Hunger.PreyLasts == 0 || r.Food.PastureIncome > 0, "hungry prey live on grass: set food.pastureIncome.");
+        Check(r.Hunger.PreyLasts == 0 || r.Evolution.Mode == EvolutionMode.Generational, "hunger is for generational mode; in continuous mode ecology.preyUpkeep makes prey starve.");
         Check(r.Hiding.Mode != HidingMode.Refuges || r.Hiding.Refuges > 0, "hiding.mode is refuges but hiding.refuges is 0.");
         Check(r.Hiding.SettlingSteps >= 0, "hiding.settlingSteps cannot be negative.");
         Check(r.Vigilance.HeadDown is >= 0 and <= 1 && r.Vigilance.StillVisibility is >= 0 and <= 1, "vigilance.headDown and vigilance.stillVisibility must be between 0 and 1.");

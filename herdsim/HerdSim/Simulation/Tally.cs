@@ -63,7 +63,7 @@ public sealed class Tally
         new("preyAlive", "average number of living prey per world", t => t.Ratio(Count.PreySteps, Count.StepsRun)),
         new("predatorsAlive", "average number of living predators per world", t => t.Ratio(Count.PredatorSteps, Count.StepsRun)),
         new("born", "births per world, continuous mode", t => (t[Count.PreyBorn] + t[Count.PredatorsBorn]) / Math.Max(1, t[Count.Worlds])),
-        new("starved", "creatures dead of hunger or age per world, continuous mode", t => t.Ratio(Count.Starved, Count.Worlds)),
+        new("starved", "creatures dead of hunger per world, in continuous mode also of age", t => t.Ratio(Count.Starved, Count.Worlds)),
         new("newcomers", "creatures added to prevent extinction per world, continuous mode", t => t.Ratio(Count.Newcomers, Count.Worlds)),
     ];
 }

@@ -36,6 +36,9 @@ into a video.
 `herdsim help` lists all options. Results go to `runs/`, which git ignores. A finished run is never replaced unless
 `--overwrite` is given.
 
+Ten seeds of `recipes/one-world.json` take about 7 minutes on 16 cores with `--jobs 10`. The number of runs at a time and
+of threads (`--jobs`, `--threads`) never changes the results.
+
 ## Recipes
 
 A recipe is a JSON file with the settings that differ from the defaults. Comments are allowed, misspelled settings

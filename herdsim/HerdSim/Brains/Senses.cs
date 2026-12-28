@@ -1,3 +1,4 @@
+using System.Runtime.Intrinsics;
 using HerdSim.Recipes;
 
 namespace HerdSim.Brains;
@@ -61,8 +62,13 @@ public static class Senses
     /// <summary>What the creature would sense if left and right were swapped.</summary>
     public static void Mirror(ReadOnlySpan<float> senses, Span<float> mirrored)
     {
-        for (int i = 0; i < mirrored.Length; i++)
-            mirrored[i] = MirrorSign[i] * senses[MirrorOf[i]];
+        // A sense and its mirror image always lie in the same group of 8.
+        for (int i = 0; i < mirrored.Length; i += 8)
+        {
+            var place = Vector256.Create(MirrorOf.AsSpan(i)) & Vector256.Create(7);
+            var swapped = Vector256.ShuffleNative(Vector256.Create(senses[i..]), place);
+            (swapped * Vector256.Create(MirrorSign.AsSpan(i))).CopyTo(mirrored[i..]);
+        }
     }
 
     /// <summary>Sectors 0-3 run from front to back on the left, 4-7 on the right.</summary>

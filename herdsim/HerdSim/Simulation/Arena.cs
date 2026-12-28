@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.Intrinsics;
 using HerdSim.Brains;
 using HerdSim.Recipes;
@@ -149,6 +150,7 @@ public sealed partial class Arena
         Tally[Count.StepsRun]++;
         Tally[Count.PreySteps] += PreyAlive;
         Tally[Count.PredatorSteps] += PredatorsAlive;
+        UpdateDirections();
         Decide();
         Move();
         PushApart(0, PredatorStart, _recipe.Prey.BodyRadius);
@@ -208,14 +210,23 @@ public sealed partial class Arena
         Energy[slot] += amount;
     }
 
+    /// <summary>
+    /// A method of its own because Decide clears its buffers with wide registers, and some processors run MathF functions much
+    /// slower until those are released. Inside Decide this loop would halve the speed of the whole simulation there.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void UpdateDirections()
+    {
+        for (int i = 0; i < Slots; i++)
+            if (Alive[i])
+                (_sin[i], _cos[i]) = MathF.SinCos(Heading[i]);
+    }
+
     private void Decide()
     {
         Span<float> senses = stackalloc float[Senses.Count];
         Span<float> actions = stackalloc float[Actions.Count];
         Span<int> found = stackalloc int[_foundCapacity];
-        for (int i = 0; i < Slots; i++)
-            if (Alive[i])
-                (_sin[i], _cos[i]) = MathF.SinCos(Heading[i]);
         float[] heard = Perceived(Loudness, _handicap.DelayedSignals, ref _loudnessHistory);
         float[] pace = Perceived(Pace, _handicap.DelayedMotion, ref _paceHistory);
 

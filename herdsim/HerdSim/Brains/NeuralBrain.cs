@@ -27,43 +27,96 @@ public sealed class NeuralBrain(int hidden, int inputs = Senses.BasicCount, bool
         return genome;
     }
 
+    [SkipLocalsInit]
     public void Think(ReadOnlySpan<float> genome, ReadOnlySpan<float> senses, Span<float> actions)
     {
-        Respond(genome, senses, actions);
-        if (!symmetric) return;
+        Span<float> layer = stackalloc float[2 * hidden];
+        if (!symmetric)
+        {
+            Feel(genome, senses, senses, layer); // the second half stays unused; skipping it would save next to nothing
+            Decide(genome, layer[..hidden], actions);
+            Squash(actions);
+            return;
+        }
         Span<float> mirrored = stackalloc float[inputs], other = stackalloc float[Out];
         Senses.Mirror(senses, mirrored);
-        Respond(genome, mirrored, other);
+        Feel(genome, senses, mirrored, layer);
+        Decide(genome, layer[..hidden], actions);
+        Decide(genome, layer[hidden..], other);
+        Squash(actions);
+        Squash(other);
         for (int o = 0; o < Out; o++)
             actions[o] = (actions[o] + (o == Actions.Turn ? -other[o] : other[o])) / 2;
     }
 
-    [SkipLocalsInit]
-    private void Respond(ReadOnlySpan<float> genome, ReadOnlySpan<float> senses, Span<float> actions)
+    /// <summary>
+    /// Fills the hidden layer, first for what is sensed and then for its mirror image. Each sum has to wait for its previous
+    /// step, so four neurons and both images are added up side by side to keep the processor busy.
+    /// </summary>
+    private void Feel(ReadOnlySpan<float> genome, ReadOnlySpan<float> senses, ReadOnlySpan<float> mirrored, Span<float> layer)
     {
-        Span<float> layer = stackalloc float[hidden];
         ref float g = ref MemoryMarshal.GetReference(genome);
         ref float s = ref MemoryMarshal.GetReference(senses);
+        ref float m = ref MemoryMarshal.GetReference(mirrored);
         ref float h = ref MemoryMarshal.GetReference(layer);
 
-        for (int n = 0; n < hidden; n++)
+        for (int n = 0; n < hidden; n += 4)
         {
-            var sum = Vector256<float>.Zero;
+            Vector256<float> a = default, b = default, c = default, d = default;
+            Vector256<float> mirroredA = default, mirroredB = default, mirroredC = default, mirroredD = default;
+            ref float weights = ref Unsafe.Add(ref g, n * inputs);
             for (int i = 0; i < inputs; i += 8)
-                sum = Vector256.FusedMultiplyAdd(Vector256.LoadUnsafe(ref g, (nuint)(n * inputs + i)), Vector256.LoadUnsafe(ref s, (nuint)i), sum);
-            layer[n] = Vector256.Sum(sum);
+            {
+                var sensed = Vector256.LoadUnsafe(ref s, (nuint)i);
+                var image = Vector256.LoadUnsafe(ref m, (nuint)i);
+                var w = Vector256.LoadUnsafe(ref weights, (nuint)i);
+                a = Vector256.FusedMultiplyAdd(w, sensed, a);
+                mirroredA = Vector256.FusedMultiplyAdd(w, image, mirroredA);
+                w = Vector256.LoadUnsafe(ref weights, (nuint)(inputs + i));
+                b = Vector256.FusedMultiplyAdd(w, sensed, b);
+                mirroredB = Vector256.FusedMultiplyAdd(w, image, mirroredB);
+                w = Vector256.LoadUnsafe(ref weights, (nuint)(2 * inputs + i));
+                c = Vector256.FusedMultiplyAdd(w, sensed, c);
+                mirroredC = Vector256.FusedMultiplyAdd(w, image, mirroredC);
+                w = Vector256.LoadUnsafe(ref weights, (nuint)(3 * inputs + i));
+                d = Vector256.FusedMultiplyAdd(w, sensed, d);
+                mirroredD = Vector256.FusedMultiplyAdd(w, image, mirroredD);
+            }
+            Sums(a, b, c, d).StoreUnsafe(ref h, (nuint)n);
+            Sums(mirroredA, mirroredB, mirroredC, mirroredD).StoreUnsafe(ref h, (nuint)(hidden + n));
         }
-        for (int n = 0; n < hidden; n += 8)
+        for (int n = 0; n < 2 * hidden; n += 8)
             Tanh(Vector256.LoadUnsafe(ref h, (nuint)n)).StoreUnsafe(ref h, (nuint)n);
+    }
 
+    private static Vector128<float> Sums(Vector256<float> a, Vector256<float> b, Vector256<float> c, Vector256<float> d) =>
+        Vector128.Create(Vector256.Sum(a), Vector256.Sum(b), Vector256.Sum(c), Vector256.Sum(d));
+
+    /// <summary>The actions before squashing.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private void Decide(ReadOnlySpan<float> genome, ReadOnlySpan<float> layer, Span<float> actions)
+    {
+        ref float g = ref MemoryMarshal.GetReference(genome);
+        ref float h = ref MemoryMarshal.GetReference(layer);
         int at = hidden * inputs;
         for (int o = 0; o < Out; o++, at += hidden + 1)
         {
             var sum = Vector256<float>.Zero;
             for (int n = 0; n < hidden; n += 8)
                 sum = Vector256.FusedMultiplyAdd(Vector256.LoadUnsafe(ref g, (nuint)(at + n)), Vector256.LoadUnsafe(ref h, (nuint)n), sum);
-            actions[o] = MathF.Tanh(Vector256.Sum(sum) + genome[at + hidden]);
+            actions[o] = Vector256.Sum(sum) + genome[at + hidden];
         }
+    }
+
+    /// <summary>
+    /// Kept out of the methods with vector code: some processors run MathF functions much slower while the wide registers are
+    /// in use, and .NET only releases those when a method ends.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void Squash(Span<float> actions)
+    {
+        for (int o = 0; o < Out; o++)
+            actions[o] = MathF.Tanh(actions[o]);
     }
 
     /// <summary>Swaps whole neurons, incoming and outgoing weights together, so learned features survive.</summary>

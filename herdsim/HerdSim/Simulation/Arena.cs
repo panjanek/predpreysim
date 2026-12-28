@@ -120,10 +120,8 @@ public sealed partial class Arena
         ItemY = Filled(RoundUp(recipe.Food.Items), float.NaN);
         _foundCapacity = Math.Max(padded, ItemX.Length) + 8;
 
-        for (int i = 0; i < cast.Prey.Length; i++)
-            Enter(i, cast.Prey[i], RandomPlace(), RandomPlace(), recipe.Ecology.StartEnergy);
-        for (int i = 0; i < cast.Predators.Length; i++)
-            Enter(PredatorStart + i, cast.Predators[i], RandomPlace(), RandomPlace(), recipe.Ecology.StartEnergy);
+        Settle(0, cast.Prey, recipe.Prey.StartRadius);
+        Settle(PredatorStart, cast.Predators, recipe.Predator.StartRadius);
 
         _patches = [.. Enumerable.Range(0, recipe.Food.Patches).Select(_ => (RandomPlace(), RandomPlace()))];
         for (int i = 0; i < recipe.Food.Items; i++)
@@ -365,6 +363,24 @@ public sealed partial class Arena
                 Place(j, X[j] + dx * push, Y[j] + dy * push);
             }
         }
+    }
+
+    /// <summary>Puts a species into the world, scattered or, with a radius, around one random place.</summary>
+    private void Settle(int first, float[]?[] genomes, float radius)
+    {
+        var (homeX, homeY) = radius > 0 ? (RandomPlace(), RandomPlace()) : default;
+        for (int i = 0; i < genomes.Length; i++)
+        {
+            var (x, y) = radius > 0 ? PlaceNear(homeX, homeY, radius) : (RandomPlace(), RandomPlace());
+            Enter(first + i, genomes[i], x, y, _recipe.Ecology.StartEnergy);
+        }
+    }
+
+    private (float X, float Y) PlaceNear(float x, float y, float radius)
+    {
+        float distance = radius * MathF.Sqrt(_rng.Unit()); // the root spreads them evenly over the circle
+        var (sin, cos) = MathF.SinCos(_rng.Unit() * MathF.Tau);
+        return (Fit(x + distance * cos), Fit(y + distance * sin));
     }
 
     private void Place(int i, float x, float y) => (X[i], Y[i]) = (Fit(x), Fit(y));

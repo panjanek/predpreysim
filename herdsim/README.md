@@ -54,7 +54,8 @@ are errors, and a recipe can build on another one:
 - `world`, `food`, `hiding`: size, edges, grazing or food items (optionally in patches), hiding anywhere or in refuges,
   time needed to settle. With `grazingPace` prey must keep walking to find fresh grass; without it, prey that evolve
   together with their predators may simply stand still.
-- `vigilance`: what keeps prey from noticing predators: grazing with the head down, and predators that move slowly
+- `vigilance`: what keeps prey from noticing predators: grazing with the head down, and predators that move slowly. With
+  `headDownSight` prey still notice what is close while their head is down
 - `attack`: confusion by crowds, handling time after a kill, tough prey that need several bites and heal, bonus for
   helpers or for attacking from several sides
 - `signals`: an alarm that is involuntary, deliberate, or both; range, cost, on/off or graded loudness, and how loud a
@@ -63,7 +64,7 @@ are errors, and a recipe can build on another one:
 - `prey`, `predator`: numbers, bodies, stamina, senses, brain (`neural` or `rules`), and grouping: whether creatures in
   one world are `unrelated`, `families` or `clones`. Two senses are off by default: `seesNeighbourMotion` (how fast the
   own kind moves) and `tracksMotion` (exact direction and movement of the nearest target or threat). A `symmetric`
-  neural brain treats left and right as mirror images.
+  neural brain treats left and right as mirror images. With `startRadius` a species starts close together, not scattered.
 - `evolution`: generations with a fitness score, or `continuous` life with births and deaths; islands; mutation.
   With `trainingGenerations` each species first evolves against scripted opponents and only then meets the other one
 - `ecology`: energy rules for continuous life
@@ -257,6 +258,28 @@ walk to find fresh grass:
 - Whether predators cooperate depends on them and not on the prey: in a trial that crossed the predators and prey of four runs,
   those that needed each other did so against all prey.
 - Both sides keep improving after they meet. Final stalkers catch 2.0 of the final prey, their trained ancestors 1.5.
+
+**One world supports all three at once, but two of them only in a weak form** (`recipes/one-world.json`,
+`sweeps/one-world-causes.json`, seeds 91-95). Both species evolve. The table counts the runs in which the assay shows a clear
+effect, with the range of that effect:
+
+| Variant | Prey die when they see movement late | Predators catch when noticed early | ... when blind to each other | Kills per head, alone and in a pack of 4 |
+|---|---|---|---|---|
+| `one-world.json` | 4 of 5, 0.99-1.47 times as often | 5 of 5, 0.56-0.65 as much | 5 of 5, 0.33-0.76 as much | 0.00, 0.57 |
+| A lone predator can kill | 5 of 5, 1.08-1.89 | 5 of 5, 0.41-0.47 | 1 of 5, 0.84-1.08 | 0.76, 0.52 |
+| Predators start scattered | 0 of 5, 0.99-1.04 | 1 of 5, 0.77-1.02 | 5 of 5, 0.14-0.42 | 0.00, 1.56 |
+
+- All three effects occur together in 4 of the 5 runs. Only pack hunting also passes its verdict, in 5 of 5. Escaping
+  together and stalking pass in none: warned prey move just 1.0-1.9 times as fast as unaware ones, mostly below the required
+  1.5, and predators approach at 74-94% of the speed they reach close by, not 50%.
+- The approach still gets slower until the end of all five runs, so longer runs may bring real creeping.
+- Packs need a world in which a lone predator cannot live. A bite takes half of a prey's health, and by the time the predator
+  can bite again the wound has closed. Only predators that strike together kill.
+- Such prey must toughen step by step, and before the species meet. In trials, packs that faced them suddenly starved, and
+  prey that met weak predators stopped fleeing for good. That also happens when predators start scattered.
+- The world was picked on seeds 81-85, where the three effects showed in 4, 5 and 5 of 5 runs. It was meant as a mere
+  comparison there. The favourite let grazing prey notice what is close (`vigilance.headDownSight` 0.3), but its predators
+  went hungry, and the effects showed in 2, 1 and 5 of 5.
 
 ## Code
 

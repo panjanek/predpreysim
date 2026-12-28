@@ -1,0 +1,25 @@
+{
+  "name": "one-world-causes",
+  "description": "Do all three behaviours evolve in one world, and which rules do they need?",
+  "recipe": "../recipes/one-world.json",
+  "seeds": [91, 92, 93, 94, 95],
+  "variants": {
+    "one-world": {},
+    // A lone predator that keeps biting the same prey can kill it.
+    "loners-can-win": {
+      "attack.failedAttackSteps": 10, "attack.healingSteps": 50,
+      "schedule": [
+        { "generation": 0, "set": { "attack.bites": 1 } },
+        { "generation": 40, "set": { "attack.bites": 2, "attack.healingSteps": 300 } },
+        { "generation": 60, "set": { "attack.healingSteps": 200 } },
+        { "generation": 80, "set": { "attack.healingSteps": 150 } },
+        { "generation": 100, "set": { "attack.healingSteps": 120 } },
+        { "generation": 120, "set": { "attack.healingSteps": 100 } },
+        { "generation": 140, "set": { "attack.healingSteps": 75 } },
+        { "generation": 160, "set": { "attack.healingSteps": 50 } }
+      ]
+    },
+    // Predators start anywhere instead of next to each other.
+    "start-scattered": { "predator.startRadius": 0 }
+  }
+}

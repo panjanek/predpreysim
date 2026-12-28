@@ -16,6 +16,7 @@ public static class RecipeRules
         Check(r.Hiding.Mode != HidingMode.Refuges || r.Hiding.Refuges > 0, "hiding.mode is refuges but hiding.refuges is 0.");
         Check(r.Hiding.SettlingSteps >= 0, "hiding.settlingSteps cannot be negative.");
         Check(r.Vigilance.HeadDown is >= 0 and <= 1 && r.Vigilance.StillVisibility is >= 0 and <= 1, "vigilance.headDown and vigilance.stillVisibility must be between 0 and 1.");
+        Check(r.Vigilance.HeadDownSight is >= 0 and <= 1, "vigilance.headDownSight must be between 0 and 1.");
         Check(r.Vigilance.BoutSteps > 0, "vigilance.boutSteps must be positive.");
         Check(r.Attack.Bites > 0 && r.Attack.HealingSteps > 0, "attack.bites and attack.healingSteps must be positive.");
         Check(r.Attack.SoloSuccess is >= 0 and <= 1, "attack.soloSuccess must be between 0 and 1.");
@@ -66,6 +67,7 @@ public static class RecipeRules
         Check(s.Cruise is >= 0 and < 1, "cruise must be at least 0 and below 1.");
         Check(s.ScriptedPace is >= 0 and <= 1, "scriptedPace must be between 0 and 1.");
         Check(s.FamilySize > 0, "familySize must be positive.");
+        Check(s.StartRadius >= 0 && s.StartRadius <= r.World.Size / 2, "startRadius must be between 0 and half of world.size.");
         if (r.Evolution.Mode != EvolutionMode.Generational || s.Count <= s.Scripted || r.Evolution.Islands <= 0)
             return;
         Check(s.Population % r.Evolution.Islands == 0, "population must be a multiple of evolution.islands.");

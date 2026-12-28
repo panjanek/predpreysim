@@ -1,0 +1,31 @@
+{
+  "name": "one-world",
+  "description": "Both species evolve in a world that rewards escaping together, stalking and pack hunting at once",
+  "world": { "steps": 700 },
+  // When a lone predator can bite again, the first wound is closed: it never kills. Two that strike together do.
+  "attack": { "confusion": 0, "handlingSteps": 40, "failedAttackSteps": 20, "bites": 2, "healingSteps": 40, "shareRadius": 30 },
+  // Grazing prey notice no predator, only what their neighbours do.
+  "vigilance": { "headDown": 0.8, "stillVisibility": 0.1 },
+  "prey": {
+    "count": 24, "population": 192, "hiddenNeurons": 16, "symmetric": true, "seesNeighbourMotion": true, "tracksMotion": true,
+    "speed": 1.2, "neighbourVision": 100, "moveCost": 0.002, "scriptedPace": 0.25
+  },
+  "predator": {
+    "count": 4, "population": 48, "grouping": "clones", "hiddenNeurons": 16, "symmetric": true, "tracksMotion": true, "startRadius": 30,
+    "speed": 1.6, "vision": 120, "neighbourVision": 200, "sprintSteps": 70, "recoverySteps": 200, "cruise": 0.4
+  },
+  "evolution": { "generations": 350, "trainingGenerations": 200, "worlds": 96 },
+  "output": { "assayWorlds": 512 },
+  // Predators first learn to catch prey that die after one bite. Then wounds close faster and faster, all before the species meet.
+  "schedule": [
+    { "generation": 0, "set": { "attack.bites": 1 } },
+    { "generation": 40, "set": { "attack.bites": 2, "attack.healingSteps": 400 } },
+    { "generation": 57, "set": { "attack.healingSteps": 300 } },
+    { "generation": 74, "set": { "attack.healingSteps": 200 } },
+    { "generation": 91, "set": { "attack.healingSteps": 140 } },
+    { "generation": 108, "set": { "attack.healingSteps": 100 } },
+    { "generation": 125, "set": { "attack.healingSteps": 75 } },
+    { "generation": 142, "set": { "attack.healingSteps": 55 } },
+    { "generation": 159, "set": { "attack.healingSteps": 40 } }
+  ]
+}

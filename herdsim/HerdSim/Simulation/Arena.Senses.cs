@@ -57,11 +57,12 @@ public sealed partial class Arena
         if (_recipe.Signals.Enabled && !_handicap.Deaf)
             Hear(i, senses, found, heard);
 
-        n = HeadIsDown(i) ? 0 : Near(X, Y, PredatorStart, Alive.Length, x, y, self.Vision, found);
+        float sight = HeadIsDown(i) ? self.Vision * _recipe.Vigilance.HeadDownSight : self.Vision;
+        n = sight > 0 ? Near(X, Y, PredatorStart, Alive.Length, x, y, sight, found) : 0;
         for (int k = 0; k < n; k++)
         {
             var (dx, dy, distance) = Offset(x, y, X[found[k]], Y[found[k]]);
-            if (IsUnnoticed(found[k], distance)) continue;
+            if (IsUnnoticed(found[k], distance, sight)) continue;
             if (!See(senses, Senses.Threat, i, dx, dy, distance, self.Vision, _preyFov)) continue;
             view.Threatened = true;
             view.Notice(found[k], dx, dy, distance);
@@ -85,10 +86,10 @@ public sealed partial class Arena
         return luck.Unit() < vigilance.HeadDown;
     }
 
-    private bool IsUnnoticed(int predator, float distance)
+    private bool IsUnnoticed(int predator, float distance, float sight)
     {
         float still = _recipe.Vigilance.StillVisibility;
-        return still < 1 && !_handicap.AlwaysNoticed && distance > _recipe.Prey.Vision * (still + (1 - still) * Pace[predator]);
+        return still < 1 && !_handicap.AlwaysNoticed && distance > sight * (still + (1 - still) * Pace[predator]);
     }
 
     private View SensePredator(int i, Span<float> senses, Span<int> found)

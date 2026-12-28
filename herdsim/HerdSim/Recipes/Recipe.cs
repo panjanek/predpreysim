@@ -75,10 +75,12 @@ public sealed class HidingRecipe
 public sealed class VigilanceRecipe
 {
     /// <summary>
-    /// Share of the time that prey moving slower than half their speed graze with their head down and notice no predator.
+    /// Share of the time that prey moving slower than half their speed graze with their head down and hardly notice predators.
     /// They still see each other.
     /// </summary>
     public float HeadDown { get; set; } = 0;
+    /// <summary>How far prey with their head down notice predators, as a share of their vision. 0 = not at all.</summary>
+    public float HeadDownSight { get; set; } = 0;
     /// <summary>Prey raise or lower their head only this often.</summary>
     public int BoutSteps { get; set; } = 25;
     /// <summary>Distance at which prey notice a motionless predator, as a share of their vision. Grows to all of it at the predator's full speed.</summary>
@@ -183,6 +185,8 @@ public sealed class SpeciesRecipe
     public float MoveCost { get; set; } = 0.003f;
     /// <summary>Bodies of the same species push each other apart. 0 lets them overlap.</summary>
     public float BodyRadius { get; set; } = 2;
+    /// <summary>The whole species starts within this distance of one random place. 0 scatters it over the world.</summary>
+    public float StartRadius { get; set; } = 0;
 }
 
 public sealed class EvolutionRecipe

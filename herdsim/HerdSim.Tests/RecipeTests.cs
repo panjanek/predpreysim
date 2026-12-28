@@ -25,6 +25,7 @@ public class RecipeTests
     [TestCase("""{ "vigilance": { "headDown": 1.5 } }""", "vigilance.headDown")]
     [TestCase("""{ "attack": { "bites": 0 } }""", "attack.bites")]
     [TestCase("""{ "predator": { "cruise": 1 } }""", "predator.cruise")]
+    [TestCase("""{ "predator": { "startRadius": 250 } }""", "predator.startRadius")]
     [TestCase("{ not json", "recipe")]
     public void Mistakes_are_reported_by_name(string json, string expected) =>
         Assert.That(() => RecipeLoader.FromJson(json), Throws.TypeOf<UserError>().With.Message.Contains(expected));

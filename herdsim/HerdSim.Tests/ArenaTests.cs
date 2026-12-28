@@ -287,6 +287,26 @@ public class ArenaTests
         Assert.That((Seen(default), Seen(new Handicap { AlwaysNoticed = true })), Is.EqualTo((false, true)));
     }
 
+    [TestCase(1, 28, true)] // half the usual distance
+    [TestCase(1, 32, false)]
+    [TestCase(-1, 5, true)] // a quarter of that if the predator does not move
+    [TestCase(-1, 9, false)]
+    public void Prey_with_their_head_down_can_be_made_to_notice_what_is_close(float throttle, float distance, bool noticed)
+    {
+        var recipe = Make.Recipe(("prey.speed", 0), ("prey.vision", 60), ("predator.speed", 0), ("signals.enabled", true), ("attack.killRadius", 0),
+            ("vigilance.headDown", 1), ("vigilance.headDownSight", 0.5), ("vigilance.stillVisibility", 0.25));
+        var genome = Motionless();
+        genome[new RuleBrain().GeneNames.ToList().IndexOf("speedBase")] = 10 * throttle;
+        var arena = new Arena(recipe, new Cast(new RuleBrain(), new RuleBrain(), [Motionless()], [genome]), 1);
+        for (int t = 0; t < 2; t++) // the predator's pace shows from its first move on
+        {
+            Make.Put(arena, 0, 100, 100);
+            Make.Put(arena, arena.PredatorStart, 100 + distance, 100);
+            arena.Step();
+        }
+        Assert.That(Notices(arena), Is.EqualTo(noticed));
+    }
+
     [TestCase(-10, 0.25)] // slow prey miss a predator for the chosen share of the time
     [TestCase(10, 1)] // running prey keep their head up
     public void Grazing_prey_have_their_head_down_part_of_the_time(float speedGene, double expected)
@@ -442,6 +462,26 @@ public class ArenaTests
         }
         Assert.That(Seen(0), Is.True, "straight ahead");
         Assert.That(Seen(MathF.PI), Is.False, "behind");
+    }
+
+    [TestCase("prey")]
+    [TestCase("predator")]
+    public void A_species_can_start_close_together(string species)
+    {
+        var recipe = Make.Recipe(($"{species}.startRadius", 30));
+        var homes = new HashSet<int>();
+        for (ulong seed = 1; seed <= 20; seed++)
+        {
+            var arena = Make.Scripted(recipe, 8, 8, seed);
+            double Gap(float a, float b) => Math.Min(Math.Abs(a - b), recipe.World.Size - Math.Abs(a - b)); // the world wraps around
+            double Widest(int first) => (from i in Enumerable.Range(first, 8) from j in Enumerable.Range(first, 8)
+                                         select Math.Sqrt(Math.Pow(Gap(arena.X[i], arena.X[j]), 2) + Math.Pow(Gap(arena.Y[i], arena.Y[j]), 2))).Max();
+            int together = species == "prey" ? 0 : arena.PredatorStart, scattered = arena.PredatorStart - together;
+            Assert.That(Widest(together), Is.GreaterThan(0).And.LessThanOrEqualTo(60.01));
+            Assert.That(Widest(scattered), Is.GreaterThan(100));
+            homes.Add((int)arena.X[together] / 50);
+        }
+        Assert.That(homes, Has.Count.GreaterThan(3), "home differs from world to world");
     }
 
     [TestCase(0, 0, 1)] // by default prey graze at any pace

@@ -51,8 +51,10 @@ public sealed class Batch(int cores, int? jobs, bool overwrite)
             workers.ForEach(w => w.Join());
             if (failures.Count > 0) throw new AggregateException(failures);
         }
-        Say($"Finished in {clock.Elapsed:m\\:ss}");
+        Say($"Finished in {Duration(clock.Elapsed)}");
     }
+
+    public static string Duration(TimeSpan time) => time.TotalHours < 1 ? $"{time:m\\:ss}" : $"{(int)time.TotalHours}:{time:mm\\:ss}";
 
     private void RunOne(Job job, ParallelOptions parallel)
     {

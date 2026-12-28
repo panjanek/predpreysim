@@ -325,6 +325,35 @@ final predators or the final prey take the place of an earlier generation (15 ru
   ones, but they move about three times as fast while they notice nothing. By what evolution selects on, food minus the cost of
   moving, they score 0.12 lower.
 
+**Longer lives bring much better prey** (`sweeps/one-world-lives.json`). The world of
+`recipes/one-world-long-lives.json` differs from the combined world in one setting: a life lasts 2,100 steps instead of 700. That
+takes three times the computing time, so it is compared with three times as many worlds of the usual length. 15 seeds, 350
+generations. In a test outside herdsim, the final creatures of the variants met each other in lives of 700 steps:
+
+| Prey evolved with | Caught by the predators of `one-world.json`, compared with its own prey |
+|---|---|
+| Three times as many lives | 0.41 times (0.29-0.57) |
+| Lives three times as long | 0.25 times (0.20-0.31) |
+
+- The likely reason is that luck decides less. Two scorings of the same final prey in different worlds correlate by 0.05 in 96
+  worlds of 700 steps, by 0.14 in 288 such worlds and by 0.23 in 96 worlds of 2,100 steps.
+- Evolving longer does not replace it: prey from long lives are caught 0.33 times (0.26-0.42) as often as the prey that evolved for
+  1,000 generations in short ones, for about the same computing time.
+- Predators do not clearly gain. Those from long lives catch as much of the usual prey as the usual ones (1.00 times, 0.83-1.21)
+  and less than those of 1,000 generations (0.79 times, 0.67-0.92).
+- All three behaviours matter more, whether lives are longer or more. Changes of the death rate, all in lives of 700 steps:
+
+| Variant | Prey see movement late | Predators noticed early | Predators blind to each other |
+|---|---|---|---|
+| `one-world` | 1.17 (1.11-1.24) | 0.65 (0.61-0.69) | 0.63 (0.52-0.78) |
+| `more-lives` | 1.37 (1.24-1.51) | 0.57 (0.52-0.63) | 0.57 (0.45-0.74) |
+| `long-lives` | 1.39 (1.26-1.54) | 0.53 (0.48-0.58) | 0.50 (0.37-0.66) |
+
+- With long lives no run passes the `escapeTogether` verdict, against 7 of 15 in short ones. Prey that notice nothing move at
+  29% of their top speed instead of 19%, so warned ones no longer move 1.5 times as fast.
+- Herds seem to appear more often, in 6 of 15 runs against 1, but that is mostly the time prey have to gather: in lives of
+  2,100 steps the usual prey herd in 4 of 15 runs too. Compare densities only between lives of the same length.
+
 **A final dash pays, but evolution neither finds it nor keeps it.** These tests used the final creatures of the 15 long runs and
 test code that is not part of herdsim. The prey stay as they are, only the predators change. Catch compared with the evolved
 predators, on 512 worlds per run that were not used to choose the variants:

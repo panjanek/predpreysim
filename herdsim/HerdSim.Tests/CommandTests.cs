@@ -152,6 +152,11 @@ public class CommandTests
     [TestCase(-0.001, "0.00")]
     public void Differences_are_shown_with_their_sign(double value, string text) => Assert.That(ReportText.Signed(value), Is.EqualTo(text));
 
+    [TestCase(586, "9:46")]
+    [TestCase(4786, "1:19:46")]
+    [TestCase(90000, "25:00:00")]
+    public void Durations_keep_their_hours(int seconds, string text) => Assert.That(Batch.Duration(TimeSpan.FromSeconds(seconds)), Is.EqualTo(text));
+
     [Test]
     public void Genomes_survive_saving_including_an_empty_species()
     {

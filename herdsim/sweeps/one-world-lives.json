@@ -1,0 +1,13 @@
+{
+  "name": "one-world-lives",
+  "description": "Do longer lives bring better creatures than more lives in the same computing time?",
+  "recipe": "../recipes/one-world.json",
+  // The seeds of one-world-longer.json.
+  "seeds": [91, 92, 93, 94, 95, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110],
+  "variants": {
+    "one-world": {},
+    // The same as recipes/one-world-long-lives.json.
+    "long-lives": { "world.steps": 2100 },
+    "more-lives": { "evolution.worlds": 288 }
+  }
+}

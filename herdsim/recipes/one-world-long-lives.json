@@ -1,0 +1,6 @@
+{
+  "extends": "one-world.json",
+  "name": "one-world-long-lives",
+  "description": "The combined world with lives three times as long, so that luck decides less about which prey have children",
+  "world": { "steps": 2100 }
+}

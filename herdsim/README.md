@@ -272,14 +272,33 @@ effect, with the range of that effect:
 - All three effects occur together in 4 of the 5 runs. Only pack hunting also passes its verdict, in 5 of 5. Escaping
   together and stalking pass in none: warned prey move just 1.0-1.9 times as fast as unaware ones, mostly below the required
   1.5, and predators approach at 74-94% of the speed they reach close by, not 50%.
-- The approach still gets slower until the end of all five runs, so longer runs may bring real creeping.
 - Packs need a world in which a lone predator cannot live. A bite takes half of a prey's health, and by the time the predator
   can bite again the wound has closed. Only predators that strike together kill.
 - Such prey must toughen step by step, and before the species meet. In trials, packs that faced them suddenly starved, and
   prey that met weak predators stopped fleeing for good. That also happens when predators start scattered.
-- The world was picked on seeds 81-85, where the three effects showed in 4, 5 and 5 of 5 runs. It was meant as a mere
-  comparison there. The favourite let grazing prey notice what is close (`vigilance.headDownSight` 0.3), but its predators
-  went hungry, and the effects showed in 2, 1 and 5 of 5.
+- The world was picked on seeds 81-85, where the three effects showed in 4, 5 and 5 of 5 runs. Escaping together passed its
+  verdict in 3 of them, stalking in none. It was meant as a mere comparison there. The favourite let grazing prey notice what
+  is close (`vigilance.headDownSight` 0.3), but its predators went hungry, and the effects showed in 2, 1 and 5 of 5.
+
+**Longer evolution does not complete the two weak behaviours** (`sweeps/one-world-longer.json`). The same 15 runs were tested
+after 350 and after 1,000 generations. The table counts the runs that pass each verdict:
+
+| Seeds | Generations | Escaping together | Stalking | Pack hunting | Clear effects of all three |
+|---|---|---|---|---|---|
+| 101-110 | 350 | 7 of 10 | 0 of 10 | 10 of 10 | 10 of 10 |
+| 101-110 | 1,000 | 8 of 10 | 0 of 10 | 9 of 10 | 9 of 10 |
+| 91-95 | 350 | 0 of 5 | 0 of 5 | 5 of 5 | 4 of 5 |
+| 91-95 | 1,000 | 3 of 5 | 0 of 5 | 5 of 5 | 5 of 5 |
+
+- Escaping together depends more on the seed than on time. Seeds 91-95 were an unlucky draw. With more time five runs gain the
+  verdict and one loses it, which may be chance, and warned prey do not run faster compared with unaware ones (1.07 times the
+  earlier ratio, 95% interval 0.89-1.28).
+- Predators never creep. Compared with their pace close by, their approach stays the same (0.98 times, 0.94-1.02). In most runs
+  it is as slow as in the stalking world, about 0.3 of top speed, but the final dash is missing: close by they move at about
+  0.4, there at 0.55. Why they do not dash is not known.
+- Time does make predators rely more on not being noticed. When noticed early they catch 0.53-0.69 as much, against 0.56-0.84
+  after 350 generations, and the effect grew in 13 of 15 runs.
+- Packs came to rely more on seeing each other in seeds 101-110, but not in 91-95. One run lost this reliance.
 
 ## Code
 

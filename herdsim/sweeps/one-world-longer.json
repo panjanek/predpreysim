@@ -1,0 +1,11 @@
+{
+  "name": "one-world-longer",
+  "description": "Do escaping together and stalking grow stronger when the combined world runs three times as long?",
+  "recipe": "../recipes/one-world.json",
+  // 91-95 continue the runs of one-world-causes.json; 101-110 are new.
+  "seeds": [91, 92, 93, 94, 95, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110],
+  "variants": {
+    "one-world": {},
+    "one-world-longer": { "evolution.generations": 1000 }
+  }
+}

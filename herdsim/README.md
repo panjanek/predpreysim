@@ -380,6 +380,24 @@ fill an empty one. Prey graze whenever they move slower than half their top spee
 
 - This strength of hunger was chosen on four of the 15 seeds. On the other 11, all three effects are clear in 8 runs, against 9
   without hunger.
+- Packs matter less because the predators evolve looser ones, which are good enough for hungry prey. In a test outside herdsim the
+  final predators of each world hunted the final prey of both, every prey under the rules it evolved with. Prey caught per
+  predator, and in brackets the share of the death rate left when predators cannot see each other (15 seeds, 80 worlds each):
+
+| Predators evolved | Prey evolved without hunger | Prey evolved with hunger |
+|---|---|---|
+| Without hunger | 0.53 (0.36) | 0.53 (0.43) |
+| With hunger | 0.39 (0.56) | 0.55 (0.66) |
+
+- The difference lies in the predators. On the same prey, the share left is 1.54 times as high (1.04-2.29) for those from the world
+  with hunger. Prey from that world raise it only 1.19 times (1.01-1.39).
+- Both worlds have identical predators until generation 200, because these train against scripted prey, which never go hungry. After
+  that packs tighten in both, but less with hungry prey: in the end predators are 7.0 instead of 9.4 times as dense around each
+  other as with random placement, and need 11 bites per kill instead of 7.5.
+- Loose packs catch as many hungry prey as tight ones (1.07 times, 0.92-1.24), but only 0.71 times (0.60-0.85) as many of the other
+  prey. So with hungry prey little rewards a tighter pack. A lone predator catches nothing in either world.
+- Why loose packs keep up is only partly known. When the same prey always feel full, loose packs do slightly worse compared with
+  tight ones (feeling their own hunger against always full: 1.18 times, 1.01-1.37).
 - The dose decides (`sweeps/one-world-hunger.json`, 4 seeds). The share of its life a prey must graze is worked out for one that
   walks at 0.3 of its top speed. By chance, these four seeds are among the best ones without hunger:
 

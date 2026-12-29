@@ -1,0 +1,14 @@
+{
+  "name": "one-world-population",
+  "description": "Do fewer prey genomes, each judged by more lives, evolve into better prey? And do prey still herd when their neighbours are clones?",
+  "recipe": "../recipes/one-world-long-lives.json",
+  // The usual 192 genomes are the variant long-lives in one-world-lives.json, with the same seeds.
+  "seeds": [91, 92, 93, 94, 95, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110],
+  "variants": {
+    "population-96": { "prey.population": 96 },
+    // The same as recipes/one-world-small-population.json.
+    "population-48": { "prey.population": 48 },
+    // All prey of a world share one genome. Compare with population-48, which has as many genomes.
+    "clones": { "prey.grouping": "clones", "prey.population": 48 }
+  }
+}

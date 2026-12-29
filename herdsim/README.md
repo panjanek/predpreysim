@@ -357,6 +357,39 @@ generations. In a test outside herdsim, the final creatures of the variants met 
 - Herds seem to appear more often, in 6 of 15 runs against 1, but that is mostly the time prey have to gather: in lives of
   2,100 steps the usual prey herd in 4 of 15 runs too. Compare densities only between lives of the same length.
 
+**Fewer genomes bring better prey** (`recipes/one-world-small-population.json`, `sweeps/one-world-population.json`). Here 48 prey
+genomes evolve instead of 192, in the same number of worlds. Each is judged by about 48 lives per generation instead of 12, and the
+computing time stays the same. 15 seeds, 350 generations, lives of 2,100 steps:
+
+| Prey genomes | Caught per world, of 24 | Clear effects of all three | Herds |
+|---|---|---|---|
+| 192 (`one-world-long-lives.json`) | 2.1 | 13 of 15 | 6 of 15 |
+| 96 | 1.4 | 12 of 15 | 7 of 15 |
+| 48 | 0.9 | 11 of 15 | 6 of 15 |
+
+- The prey really are better. In a test outside herdsim, both kinds met both kinds of predators, in 48 worlds per pair and seed.
+  Prey from 48 genomes were caught 0.53 times as often (95% interval 0.42-0.66) and scored 0.24 higher (0.08 to 0.40). With 96
+  genomes it was 0.66 times (0.51-0.86) and 0.18 (-0.04 to 0.40).
+- Part of the lower catch comes from the predators. Those that evolved with the 48 catch 0.68 times as much (0.55-0.84) as the
+  usual ones. For good predators, use the larger population.
+- The likely reason is again that luck decides less, since each genome lives four times as many lives. The variant `more-lives`
+  above points the same way. It is not proven: a smaller population also changes how fast good genes spread.
+
+**Prey hide behind strangers, not behind copies of themselves** (`sweeps/one-world-population.json`, 15 seeds). When all prey of a
+world share one genome, they no longer form herds:
+
+| 48 prey genomes | Herds | Median density around prey, 1 = random placement | Escaping together, clear effect |
+|---|---|---|---|
+| Strangers in each world | 6 of 15 | 1.75 | 13 of 15 |
+| Clones in each world | 0 of 15 | 0.08 | 6 of 15 |
+
+- Clones are less dense than the strangers of the same seed in 14 of 15 runs. Most of them keep clearly apart.
+- This fits the idea of the selfish herd, though it does not prove it. Whoever stands behind a neighbour passes the danger on, and
+  that pays only if the neighbour carries other genes. The genome of a clone gains nothing.
+- Clones do use each other in other ways: they die 3.6 times as often (2.4-5.3) when they cannot see each other.
+- Clones did form herds in the world of `herding-clones.json`, with an involuntary alarm. So this result holds for this world only.
+- In a trial on 4 seeds, families of 4 or 8 lay in between: 1 and 2 herds, against 3 with strangers and 0 with clones.
+
 **Mild hunger makes prey weigh food against danger** (`recipes/one-world-hunger.json`, 15 seeds, 350 generations). In the world
 with longer lives, a full prey now starves after 600 steps at rest and three times sooner at top speed, and 150 steps of grazing
 fill an empty one. Prey graze whenever they move slower than half their top speed, mostly with their heads down.

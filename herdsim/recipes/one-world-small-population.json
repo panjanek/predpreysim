@@ -1,0 +1,6 @@
+{
+  "extends": "one-world-long-lives.json",
+  "name": "one-world-small-population",
+  "description": "The combined world with longer lives and a quarter of the prey genomes, so that each one is judged by four times as many lives",
+  "prey": { "population": 48 }
+}

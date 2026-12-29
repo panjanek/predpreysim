@@ -8,6 +8,8 @@
     "population-96": { "prey.population": 96 },
     // The same as recipes/one-world-small-population.json.
     "population-48": { "prey.population": 48 },
+    "population-24": { "prey.population": 24 },
+    "fewer-predators": { "prey.population": 48, "predator.population": 24 },
     // All prey of a world share one genome. Compare with population-48, which has as many genomes.
     "clones": { "prey.grouping": "clones", "prey.population": 48 }
   }

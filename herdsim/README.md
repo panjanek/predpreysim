@@ -366,12 +366,16 @@ computing time stays the same. 15 seeds, 350 generations, lives of 2,100 steps:
 | 192 (`one-world-long-lives.json`) | 2.1 | 13 of 15 | 6 of 15 |
 | 96 | 1.4 | 12 of 15 | 7 of 15 |
 | 48 | 0.9 | 11 of 15 | 6 of 15 |
+| 24 | 0.9 | 8 of 15 | 4 of 15 |
 
 - The prey really are better. In a test outside herdsim, both kinds met both kinds of predators, in 48 worlds per pair and seed.
   Prey from 48 genomes were caught 0.53 times as often (95% interval 0.42-0.66) and scored 0.24 higher (0.08 to 0.40). With 96
   genomes it was 0.66 times (0.51-0.86) and 0.18 (-0.04 to 0.40).
 - Part of the lower catch comes from the predators. Those that evolved with the 48 catch 0.68 times as much (0.55-0.84) as the
-  usual ones. For good predators, use the larger population.
+  usual ones. For good predators, use the larger population. Halving their own population to 24 genomes as well does not make up for
+  it: they catch 1.06 times as much (0.85-1.31) as those that evolved with 48.
+- Even fewer prey genomes do not pay. Compared with prey from 48 genomes, those from 24 are caught 0.65 times as often (0.47-0.90),
+  but they move more and do not score higher (-0.07, -0.23 to 0.09).
 - The likely reason is again that luck decides less, since each genome lives four times as many lives. The variant `more-lives`
   above points the same way. It is not proven: a smaller population also changes how fast good genes spread.
 

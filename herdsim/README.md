@@ -394,6 +394,40 @@ world share one genome, they no longer form herds:
 - Clones did form herds in the world of `herding-clones.json`, with an involuntary alarm. So this result holds for this world only.
 - In a trial on 4 seeds, families of 4 or 8 lay in between: 1 and 2 herds, against 3 with strangers and 0 with clones.
 
+**Strong confusion brings reliable herds, but weakens stalking** (`recipes/one-world-confusion.json`). With `attack.confusion` 2, a bite
+succeeds with a chance of one divided by the square of the number of prey within 30 units of the predator: 1 in 4 with two prey,
+1 in 9 with three. 15 seeds, 350 generations, compared with the same world without confusion. Runs with a clear effect, and the
+change of the death rate (95% interval over the runs):
+
+| | No confusion (`one-world-long-lives.json`) | Strong confusion |
+|---|---|---|
+| Herds | 6 of 15 | 13 of 15 |
+| Median density around prey, 1 = random placement | 2.2 | 5.0 |
+| Escaping together: prey see movement late | 13, 1.26 (1.17-1.36) | 12, 1.24 (1.15-1.35) |
+| Approaching unnoticed: predators noticed early | 15, 0.49 (0.44-0.55) | 10, 0.70 (0.57-0.87) |
+| Hunting in packs: predators blind to each other | 15, 0.39 (0.29-0.54) | 15, 0.51 (0.41-0.63) |
+| All three | 13 | 8 |
+| Caught per world, of 24 | 2.1 | 1.9 |
+
+- Use this recipe to study herds and `one-world-long-lives.json` for all three behaviours at once. This world missed the bar set
+  beforehand for replacing the other one, because the three behaviours appear together less often.
+- This strength was chosen on four of the 15 seeds. On the other 11, prey herd in 10 runs instead of 3, and all three effects are
+  clear in 5 runs instead of 9.
+- Predators catch nearly as much as before (0.90 times, 0.85-0.96), but need many more bites: a median of 34 per kill instead of
+  7.5. Why it matters less to them whether they are noticed is not known.
+- Weaker confusion brought no extra herds (`sweeps/one-world-confusion.json`, 4 seeds). By chance, these four seeds are among the
+  best ones without confusion:
+
+| `attack.confusion` | Herds | All three, clear effect |
+|---|---|---|
+| 0 | 3 of 4 | 4 of 4 |
+| 0.5 | 0 of 4 | 3 of 4 |
+| 1 | 1 of 4 | 3 of 4 |
+| 2 | 3 of 4 | 3 of 4 |
+
+- It does not combine with the smaller population. With 48 prey genomes and strong confusion, prey herd in 7 of the 11 other seeds
+  and all three effects are clear in 5.
+
 **Mild hunger makes prey weigh food against danger** (`recipes/one-world-hunger.json`, 15 seeds, 350 generations). In the world
 with longer lives, a full prey now starves after 600 steps at rest and three times sooner at top speed, and 150 steps of grazing
 fill an empty one. Prey graze whenever they move slower than half their top speed, mostly with their heads down.

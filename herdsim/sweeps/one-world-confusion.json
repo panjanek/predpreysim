@@ -1,0 +1,8 @@
+{
+  "name": "one-world-confusion",
+  "description": "How strongly must crowds confuse predators before prey herd reliably in the combined world?",
+  "recipe": "../recipes/one-world-confusion.json",
+  // The world without confusion is long-lives in one-world-lives.json.
+  "seeds": [101, 102, 103, 104],
+  "vary": { "attack.confusion": [0.5, 1, 2] }
+}

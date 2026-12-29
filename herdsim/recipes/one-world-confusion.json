@@ -1,0 +1,7 @@
+{
+  "extends": "one-world-long-lives.json",
+  "name": "one-world-confusion",
+  "description": "The combined world with longer lives, in which crowds strongly confuse predators, so that prey herd reliably",
+  // A bite succeeds with a chance of one divided by the square of the crowd: 1 in 4 with two prey within 30 units, 1 in 9 with three.
+  "attack": { "confusion": 2 }
+}

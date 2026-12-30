@@ -32,8 +32,8 @@ public sealed class Evaluation
         var rng = new Rng(Rng.Seed((long)seed, -1));
         int preyScripted = recipe.Prey.Scripted, predatorsScripted = Math.Min(recipe.Predator.Scripted, recipe.Predator.Count);
         var evaluation = new Evaluation(
-            Seats(recipe.Prey, preyScripted, genomes.Prey, worlds, ref rng),
-            Seats(recipe.Predator, predatorsScripted, genomes.Predators, worlds, ref rng),
+            Breeding.ComposePrey(recipe, worlds, Evolving(recipe.Prey, preyScripted, genomes.Prey), genomes.Prey.Length, ref rng),
+            Breeding.Compose(worlds, Evolving(recipe.Predator, predatorsScripted, genomes.Predators), genomes.Predators.Length, recipe.Predator.Grouping, recipe.Predator.FamilySize, ref rng),
             preyScripted, predatorsScripted);
 
         return (evaluation, w =>
@@ -72,11 +72,7 @@ public sealed class Evaluation
         return total;
     }
 
-    private static int[][] Seats(SpeciesRecipe species, int scripted, float[][] genomes, int worlds, ref Rng rng)
-    {
-        int evolving = genomes.Length == 0 ? 0 : Math.Max(0, species.Count - scripted);
-        return Breeding.Compose(worlds, evolving, genomes.Length, species.Grouping, species.FamilySize, ref rng);
-    }
+    private static int Evolving(SpeciesRecipe species, int scripted, float[][] genomes) => genomes.Length == 0 ? 0 : Math.Max(0, species.Count - scripted);
 
     private static float[]?[] Fill(int scripted, int[] seats, float[][] genomes) =>
         [.. Enumerable.Repeat<float[]?>(null, scripted), .. seats.Select(s => genomes[s])];

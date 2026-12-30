@@ -23,8 +23,13 @@ public readonly record struct Handicap
     /// <summary>Memory is wiped at every step.</summary>
     public bool PreyForget { get; init; }
     public bool PredatorsForget { get; init; }
-    /// <summary>Prey live every step as if it were their first: they neither remember nor learn nor still taste their last bite.</summary>
+    /// <summary>They live every step as if it were their first: they neither remember nor learn nor still taste their last bite.</summary>
     public bool PreyNaive { get; init; }
+    public bool PredatorsNaive { get; init; }
+    /// <summary>To predators every poisonous prey looks like one of the harmless ones.</summary>
+    public bool PoisonousLookHarmless { get; init; }
+    /// <summary>To predators harmless prey look as different from the poisonous ones as possible.</summary>
+    public bool HarmlessLookOpposite { get; init; }
     public bool PreyBlindToRocks { get; init; }
     public bool PredatorsBlindToRocks { get; init; }
     /// <summary>Everybody can see through rocks, but still not walk through them.</summary>
@@ -138,12 +143,14 @@ public sealed partial class Arena
         (Pace, Stamina, Health, Fed) = (new float[padded], new float[padded], new float[padded], new float[padded]);
         (_taste, _otherTaste, _reward) = (new float[padded], new float[padded], new float[padded]);
         _experience = new float[padded][];
+        (Look, _seenLook) = (new float[padded], new float[padded]);
         ItemX = Filled(RoundUp(recipe.Food.Items), float.NaN);
         ItemY = Filled(RoundUp(recipe.Food.Items), float.NaN);
         _foundCapacity = Math.Max(padded, ItemX.Length) + 8;
 
         Settle(0, cast.Prey, recipe.Prey.StartRadius);
         Settle(PredatorStart, cast.Predators, recipe.Predator.StartRadius);
+        GiveLooks();
 
         _patches = [.. Enumerable.Range(0, recipe.Food.Patches).Select(_ => (RandomPlace(), RandomPlace()))];
         for (int i = 0; i < recipe.Food.Items; i++)
@@ -171,6 +178,7 @@ public sealed partial class Arena
         Tally[Count.StepsRun]++;
         Tally[Count.PreySteps] += PreyAlive;
         Tally[Count.PredatorSteps] += PredatorsAlive;
+        Tally[Count.PoisonousSteps] += _poisonousAlive;
         UpdateDirections();
         Decide();
         Move();
@@ -201,6 +209,8 @@ public sealed partial class Arena
         Tally[Count.Worlds] = 1;
         Tally[Count.PreyAtStart] = PreyAlive;
         Tally[Count.PredatorsAtStart] = PredatorsAlive;
+        Tally[Count.PoisonousAtStart] = _poisonousAlive;
+        CountLooks();
     }
 
     private bool IsPrey(int slot) => slot < PredatorStart;
@@ -220,6 +230,7 @@ public sealed partial class Arena
         (_taste[slot], _otherTaste[slot], _reward[slot]) = (0, 0, 0);
         _experience[slot] = new float[genome is null ? 0 : (IsPrey(slot) ? _cast.PreyBrain : _cast.PredatorBrain).ExperienceSize];
         if (IsPrey(slot)) PreyAlive++; else PredatorsAlive++;
+        if (IsPoisonous(slot)) _poisonousAlive++;
     }
 
     private void Leave(int slot)
@@ -228,12 +239,14 @@ public sealed partial class Arena
         (Hidden[slot], Loudness[slot]) = (false, 0);
         X[slot] = Y[slot] = float.NaN;
         if (IsPrey(slot)) PreyAlive--; else PredatorsAlive--;
+        if (IsPoisonous(slot)) _poisonousAlive--;
     }
 
     private void Gain(int slot, float amount)
     {
         Fitness[slot] += amount;
-        if (IsPrey(slot)) Tally[Count.PreyScore] += amount;
+        Tally[IsPrey(slot) ? Count.PreyScore : Count.PredatorScore] += amount;
+        if (IsPoisonous(slot)) Tally[Count.PoisonousScore] += amount;
         Energy[slot] += amount;
     }
 
@@ -263,10 +276,10 @@ public sealed partial class Arena
             bool prey = IsPrey(i);
             senses.Clear();
             var view = prey ? SensePrey(i, senses, found, heard, pace) : SensePredator(i, senses, found);
-            if (!(prey ? _handicap.PreyForget || _handicap.PreyNaive : _handicap.PredatorsForget))
+            if (!(prey ? _handicap.PreyForget || _handicap.PreyNaive : _handicap.PredatorsForget || _handicap.PredatorsNaive))
                 (senses[Senses.Memory], senses[Senses.Memory + 1]) = (_fastMemory[i], _slowMemory[i]);
             senses[Senses.Bias] = 1;
-            if (prey && HasPoison && !_handicap.PreyNaive)
+            if (prey ? HasPoison && !_handicap.PreyNaive : HasPoisonousPrey && !_handicap.PredatorsNaive)
                 SenseTaste(i, senses);
             if (Rocks.Count > 0 && !(prey ? _handicap.PreyBlindToRocks : _handicap.PredatorsBlindToRocks))
                 SeeRocks(i, senses);

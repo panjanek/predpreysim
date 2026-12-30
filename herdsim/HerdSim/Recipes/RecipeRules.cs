@@ -20,7 +20,7 @@ public static class RecipeRules
         Check(r.Food.Poison == 0 || r.Evolution.Mode == EvolutionMode.Generational, "food.poison is for generational mode, where all prey start their lives together.");
         Check(r.Food.Swaps == 0 || r.Food.Poison > 0, "food.swaps needs food.poison.");
         Check(!r.Prey.Learns || r.Prey.Brain == BrainKind.Neural && r.Food.Poison > 0, "prey.learns needs a neural brain and food.poison; there is nothing else to learn from.");
-        Check(!r.Predator.Learns, "predator.learns is not supported.");
+        CheckDefence(r, problems);
         CheckRocks(r, problems);
         Check(r.Hunger.PreyLasts >= 0 && r.Hunger.PreyMeal > 0 && r.Hunger.Activity >= 0, "hunger.preyLasts and hunger.activity cannot be negative, hunger.preyMeal must be positive.");
         Check(r.Hunger.PreyLasts == 0 || r.Food.PastureIncome > 0, "hungry prey live on grass: set food.pastureIncome.");
@@ -68,6 +68,22 @@ public static class RecipeRules
         return problems;
     }
 
+    private static void CheckDefence(Recipe r, List<string> problems)
+    {
+        void Check(bool ok, string message) { if (!ok) problems.Add(message); }
+        var defence = r.Defence;
+        Check(!r.Predator.Learns || r.Predator.Brain == BrainKind.Neural && defence.Poisonous > 0, "predator.learns needs a neural brain and defence.poisonous; there is nothing else to learn from.");
+        Check(defence.LooksEvolve == Looks.None || defence.Poisonous > 0, "defence.looksEvolve needs defence.poisonous; without poisonous prey looks mean nothing.");
+        Check(defence.Poisonous >= 0 && defence.Cost >= 0, "defence.poisonous and defence.cost cannot be negative.");
+        if (defence.Poisonous <= 0) return;
+        Check(defence.Poisonous < r.Prey.Count, "defence.poisonous must be less than prey.count: some prey have to be harmless.");
+        Check(r.Evolution.Mode == EvolutionMode.Generational && r.Evolution.Islands == 1, "defence.poisonous needs generational mode without islands.");
+        Check(r.Predator.Brain == BrainKind.Neural, "defence.poisonous needs neural predators; the rule brain cannot tell looks apart.");
+        Check(!r.Scent.Enabled, "defence.poisonous and scent cannot be combined: brains receive taste in place of scent.");
+        Check(r.Prey.Scripted == 0 || r.Prey.Scripted == r.Prey.Count, "with defence.poisonous either all prey are scripted or none.");
+        Check(r.Prey.Scripted > 0 || r.Prey.Population * defence.Poisonous % r.Prey.Count == 0, "prey.population cannot be divided between the species in the same proportion as prey.count.");
+    }
+
     private static void CheckRocks(Recipe r, List<string> problems)
     {
         void Check(bool ok, string message) { if (!ok) problems.Add(message); }
@@ -100,7 +116,9 @@ public static class RecipeRules
         Check(perIsland >= 4, "population needs at least 4 genomes per island.");
         int evolving = s.Count - s.Scripted;
         int group = s.Grouping switch { Grouping.Clones => evolving, Grouping.Families => s.FamilySize, _ => 1 };
-        int places = r.Evolution.Worlds / r.Evolution.Islands * ((evolving + group - 1) / Math.Max(1, group));
+        int Groups(int creatures) => (creatures + group - 1) / Math.Max(1, group);
+        int poisonous = s == r.Prey ? Math.Clamp(r.Defence.Poisonous, 0, evolving) : 0; // a species of their own, so they share no group with the others
+        int places = r.Evolution.Worlds / r.Evolution.Islands * (Groups(poisonous) + Groups(evolving - poisonous));
         Check(places >= perIsland, $"population is too large: {perIsland} genomes per island but only {places} places to test them. Lower it or raise evolution.worlds.");
     }
 }

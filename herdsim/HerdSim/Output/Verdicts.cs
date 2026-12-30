@@ -39,6 +39,19 @@ public static class Verdicts
     /// </summary>
     public const double RockAttraction = 2, FarSideContrast = 1.1;
 
+    /// <summary>
+    /// Predators learn when those that neither remember nor learn are at most this choosy, compared with the usual ones, and are worse off.
+    /// Only the comparison counts, because one kind of prey may be easier to catch.
+    /// </summary>
+    public const double NaiveChoosiness = 0.5;
+
+    /// <summary>
+    /// Species look different when their average looks are at least this far apart. Poisonous prey have warning colours when they do, and
+    /// are worse off when they look like harmless prey. Harmless prey are mimics when they do not, and are worse off when they look
+    /// different from the poisonous ones.
+    /// </summary>
+    public const double ClearContrast = 0.3;
+
     public static bool? AlarmCalls(Recipe final, Dictionary<string, double> end, Dictionary<string, Summary.Outcome> assays)
     {
         var signals = final.Signals;
@@ -87,6 +100,22 @@ public static class Verdicts
         return end.GetValueOrDefault("besideRock") >= RockAttraction && end.GetValueOrDefault("farSide") >= FarSideContrast
             && AreWorseOff(assays, Assays.PreyBlindToRocks);
     }
+
+    public static bool? PredatorsLearn(Recipe final, double? naiveShare, Dictionary<string, Summary.Outcome> assays)
+    {
+        if (!Evolves(final.Predator) || final.Defence.Poisonous == 0) return null;
+        return naiveShare <= NaiveChoosiness && assays.GetValueOrDefault(Assays.PredatorsNaive)?.Predators?.High < 0;
+    }
+
+    public static bool? WarningColours(Recipe final, Dictionary<string, double> end, Dictionary<string, Summary.Outcome> assays) =>
+        !LooksEvolve(final) ? null
+        : end.GetValueOrDefault("lookContrast") >= ClearContrast && assays.GetValueOrDefault(Assays.PoisonousLookHarmless)?.Poisonous?.High < 0;
+
+    public static bool? Mimicry(Recipe final, Dictionary<string, double> end, Dictionary<string, Summary.Outcome> assays) =>
+        !LooksEvolve(final) ? null
+        : end.GetValueOrDefault("lookContrast") < ClearContrast && assays.GetValueOrDefault(Assays.HarmlessLookOpposite)?.Harmless?.High < 0;
+
+    private static bool LooksEvolve(Recipe final) => Evolves(final.Prey) && final.Predator.Count > 0 && final.Defence.LooksEvolve != Looks.None;
 
     private static bool AreWorseOff(Dictionary<string, Summary.Outcome> assays, string assay) => assays.TryGetValue(assay, out var outcome) && outcome.ScoreHigh < 0;
 

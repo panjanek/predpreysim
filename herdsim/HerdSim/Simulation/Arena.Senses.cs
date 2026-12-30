@@ -39,7 +39,7 @@ public sealed partial class Arena
         {
             var (dx, dy, distance) = Offset(x, y, ItemX[found[k]], ItemY[found[k]]);
             if (IsBehindRock(i, dx, dy)) continue;
-            if (See(senses, HasPoison && !IsFirstKind(found[k]) ? Senses.OtherFood : Senses.Target, i, dx, dy, distance, self.Vision, _preyFov))
+            if (See(senses, HasPoison && !IsFirstKind(found[k]) ? Senses.OtherTarget : Senses.Target, i, dx, dy, distance, self.Vision, _preyFov))
                 view.Consider(dx, dy, distance);
         }
 
@@ -104,7 +104,8 @@ public sealed partial class Arena
             int j = found[k];
             if (Hidden[j]) continue;
             var (dx, dy, distance) = Offset(x, y, X[j], Y[j]);
-            if (IsBehindRock(i, dx, dy) || !See(senses, Senses.Target, i, dx, dy, distance, self.Vision, _predatorFov)) continue;
+            if (IsBehindRock(i, dx, dy)) continue;
+            if (!(HasPoisonousPrey ? SeeLook(senses, i, dx, dy, distance, _seenLook[j]) : See(senses, Senses.Target, i, dx, dy, distance, self.Vision, _predatorFov))) continue;
             view.Consider(dx, dy, distance);
             view.Notice(j, dx, dy, distance);
             senses[Senses.Threat + SectorOf(i, dx, dy)]++;
@@ -117,6 +118,8 @@ public sealed partial class Arena
         senses[Senses.Body] = Busy[i] > 0 ? 1 : 0;
         if (self.TracksMotion)
             Track(i, view, self.Vision, !_handicap.PredatorsBlindToTargetMotion, senses);
+        if (HasPoisonousPrey && view.Nearest >= 0)
+            senses[Senses.TargetLook] = 2 * _seenLook[view.Nearest] - 1;
         Smell(i, senses);
         return view;
     }

@@ -56,7 +56,7 @@ public sealed partial class Arena
             brain.Think(genome, senses, actions);
             return;
         }
-        if (_handicap.PreyNaive)
+        if (prey ? _handicap.PreyNaive : _handicap.PredatorsNaive)
             Array.Clear(experience);
         brain.ThinkAndLearn(genome, senses, actions, experience, _reward[i]);
         _reward[i] = 0;

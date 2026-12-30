@@ -1,0 +1,6 @@
+{
+  "extends": "poisonous-prey.json",
+  "name": "mimicry",
+  "description": "Harmless prey inherit their looks and poisonous ones all look the same. Do harmless prey come to look poisonous?",
+  "defence": { "looksEvolve": "harmless" }
+}

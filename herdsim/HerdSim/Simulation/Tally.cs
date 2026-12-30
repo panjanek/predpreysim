@@ -11,16 +11,20 @@ public enum Count
     PaceThreatened, PaceWarned, Warned, PaceUnaware, Unaware,
     HuntPaceFar, HuntFar, HuntPaceMiddle, HuntMiddle, HuntPaceClose, HuntClose,
     PreyScore, GoodEaten, PoisonEaten, BesideRock, BesideRockChance, FarSide, FarSideChance,
+    PredatorScore, HarmlessBites, PoisonousBites, HarmlessChosen, PoisonousChosen, HarmlessChosenByChance,
+    PoisonousAtStart, PoisonousSteps, PoisonousKills, PoisonousScore, PoisonousThreatened, PacePoisonousThreatened, LookPoisonous, PoisonousLooks, LookHarmless, HarmlessLooks,
 }
 
 /// <summary>Running totals from one or many worlds. Columns turn them into averages.</summary>
 public sealed class Tally
 {
-    /// <summary>Lives are cut into this many equal parts to show how prey get better at choosing food.</summary>
+    /// <summary>Lives are cut into this many equal parts to show how creatures get better at choosing what to eat.</summary>
     public const int LifeParts = 20;
 
     private readonly double[] _values = new double[Enum.GetValues<Count>().Length];
     private readonly int[] _good = new int[LifeParts], _poison = new int[LifeParts];
+    private readonly int[] _harmlessChosen = new int[LifeParts], _poisonousChosen = new int[LifeParts];
+    private readonly double[] _harmlessByChance = new double[LifeParts];
 
     public double this[Count count]
     {
@@ -36,14 +40,43 @@ public sealed class Tally
         {
             _good[part] += other._good[part];
             _poison[part] += other._poison[part];
+            _harmlessChosen[part] += other._harmlessChosen[part];
+            _poisonousChosen[part] += other._poisonousChosen[part];
+            _harmlessByChance[part] += other._harmlessByChance[part];
         }
     }
 
     /// <param name="lived">Share of the life that has passed.</param>
-    public void CountMeal(float lived, bool good) => (good ? _good : _poison)[Math.Clamp((int)(lived * LifeParts), 0, LifeParts - 1)]++;
+    public void CountMeal(float lived, bool good) => (good ? _good : _poison)[LifePart(lived)]++;
+
+    /// <summary>Counts a predator's first bite into a healthy prey.</summary>
+    /// <param name="byChance">Share of harmless prey among the healthy ones: how likely the bite was to hit one without any choice.</param>
+    public void CountChoice(float lived, bool harmless, float byChance)
+    {
+        int part = LifePart(lived);
+        (harmless ? _harmlessChosen : _poisonousChosen)[part]++;
+        _harmlessByChance[part] += byChance;
+        this[harmless ? Count.HarmlessChosen : Count.PoisonousChosen]++;
+        this[Count.HarmlessChosenByChance] += byChance;
+    }
+
+    private static int LifePart(float lived) => Math.Clamp((int)(lived * LifeParts), 0, LifeParts - 1);
 
     /// <summary>Good and poisonous items eaten in one part of life.</summary>
     public (int Good, int Poison) Meals(int part) => (_good[part], _poison[part]);
+
+    /// <summary>First bites into harmless and poisonous prey in one part of life, and how many harmless ones random bites would have hit.</summary>
+    public (int Harmless, int Poisonous, double ByChance) Choices(int part) => (_harmlessChosen[part], _poisonousChosen[part], _harmlessByChance[part]);
+
+    /// <summary>
+    /// How much more readily predators bite harmless prey than poisonous ones, given how many of each there are. 1 = no difference. Half a
+    /// bite is added to both, so that a perfect choice still has a value.
+    /// </summary>
+    public static double Choosiness(double harmless, double poisonous, double byChance)
+    {
+        double all = harmless + poisonous;
+        return all == 0 || byChance <= 0 || byChance >= all ? 1 : (harmless + 0.5) / (poisonous + 0.5) / (byChance / (all - byChance));
+    }
 
     public double Ratio(Count part, Count whole) => this[whole] > 0 ? this[part] / this[whole] : 0;
 
@@ -66,6 +99,21 @@ public sealed class Tally
         new("goodFood", "share of those that were good (0.5 = prey cannot tell)", t => t[Count.GoodEaten] / Math.Max(1, t[Count.GoodEaten] + t[Count.PoisonEaten])),
         new("besideRock", "prey within 8 units of a rock, relative to random placement (1 = random)", t => t.Ratio(Count.BesideRock, Count.BesideRockChance)),
         new("farSide", "how often that rock stands between them and a predator within 80 units of it, relative to a random side (1 = random)", t => t.Ratio(Count.FarSide, Count.FarSideChance)),
+        new("predatorScore", "what predators are selected for: prey eaten minus what poison and moving cost, per predator", t => t.Ratio(Count.PredatorScore, Count.PredatorsAtStart)),
+        new("bitesPerPredator", "bites per predator, where some prey are poisonous", t => (t[Count.HarmlessBites] + t[Count.PoisonousBites]) / Math.Max(1, t[Count.PredatorsAtStart])),
+        new("goodBites", "share of those that hit harmless prey", t => t[Count.HarmlessBites] / Math.Max(1, t[Count.HarmlessBites] + t[Count.PoisonousBites])),
+        new("choosiness", "how much more readily predators pick a harmless prey than a poisonous one for a first bite, given how many healthy ones there are (1 = no difference)",
+            t => Choosiness(t[Count.HarmlessChosen], t[Count.PoisonousChosen], t[Count.HarmlessChosenByChance])),
+        new("hazardPoisonous", "kills of poisonous prey per 1000 of their steps", t => 1000 * t.Ratio(Count.PoisonousKills, Count.PoisonousSteps)),
+        new("hazardHarmless", "the same for harmless prey, where some are poisonous", t => !(t[Count.PoisonousSteps] > 0) ? 0
+            : 1000 * (t[Count.Kills] - t[Count.PoisonousKills]) / Math.Max(1, t[Count.PreySteps] - t[Count.PoisonousSteps])),
+        new("pacePoisonous", "speed of poisonous prey that see a predator, as a share of their top speed", t => t.Ratio(Count.PacePoisonousThreatened, Count.PoisonousThreatened)),
+        new("paceHarmless", "the same for harmless prey, where some are poisonous", t => !(t[Count.PoisonousThreatened] > 0) ? 0
+            : (t[Count.PaceThreatened] - t[Count.PacePoisonousThreatened]) / Math.Max(1, t[Count.Threatened] - t[Count.PoisonousThreatened])),
+        new("lookPoisonous", "average inherited look of poisonous prey, from 0 to 1", t => t.Ratio(Count.LookPoisonous, Count.PoisonousLooks)),
+        new("lookHarmless", "average inherited look of harmless prey, where some are poisonous", t => t.Ratio(Count.LookHarmless, Count.HarmlessLooks)),
+        new("lookContrast", "difference between the two (0 = the species look alike, 1 = completely different)",
+            t => Math.Abs(t.Ratio(Count.LookPoisonous, Count.PoisonousLooks) - t.Ratio(Count.LookHarmless, Count.HarmlessLooks))),
         new("predatorDensity", "predators within 60 units of a predator, relative to random placement", t => t.Ratio(Count.PredatorDensity, Count.PredatorSamples)),
         new("sharedHunts", "share of kills with a second predator nearby", t => t.Ratio(Count.SharedHunts, Count.Kills)),
         new("encirclement", "angular spread of predators around a kill (0 = same side, 1 = all around)", t => t.Ratio(Count.Encirclement, Count.EncirclementSamples)),

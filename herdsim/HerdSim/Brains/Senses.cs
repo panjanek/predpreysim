@@ -25,8 +25,8 @@ public static class Senses
     /// <summary>For food, prey and predator scent: level ahead, then left minus right.</summary>
     public const int Scent = 40;
     /// <summary>
-    /// Fading taste of the last item of each kind, from -1 (poison) to 1 (good). It takes the place of the food and prey scent levels:
-    /// a world has either scent or poison.
+    /// Fading taste of the last item of each kind, from -1 (poison) to 1 (good). For predators that of the last prey they bit, counted
+    /// for both extremes by how it looked. It takes the place of the food and prey scent levels: a world has either scent or poison.
     /// </summary>
     public const int Taste = 40, OtherTaste = 42;
     /// <summary>Predator: busy with a kill. Prey: inside a refuge.</summary>
@@ -45,18 +45,23 @@ public static class Senses
     public const int Focus = 56;
     /// <summary>Remaining stamina, for creatures that tire.</summary>
     public const int Stamina = 62;
-    /// <summary>Size with everything except the second eye for food; also a multiple of 8, so the last number is unused.</summary>
+    /// <summary>How the nearest prey looks, from -1 to 1, for predators in worlds with poisonous prey. Otherwise unused.</summary>
+    public const int TargetLook = 63;
+    /// <summary>Size with everything except the second eye for targets; also a multiple of 8.</summary>
     public const int MotionCount = 64;
 
-    /// <summary>Food items of the second kind, for prey in worlds with poison. <see cref="Target"/> then shows only the first kind.</summary>
-    public const int OtherFood = 64;
+    /// <summary>
+    /// In worlds with poison, food items of the second kind; <see cref="Target"/> then shows only the first kind. For predators in worlds
+    /// with poisonous prey, prey that look like the second extreme.
+    /// </summary>
+    public const int OtherTarget = 64;
     public const int Count = 72;
 
     /// <summary>How many of the numbers the brains of prey receive.</summary>
     public static int ForPrey(Recipe recipe) => recipe.Food.Poison > 0 ? Count : CountFor(recipe.Prey);
 
     /// <summary>How many of the numbers the brains of predators receive.</summary>
-    public static int ForPredators(Recipe recipe) => CountFor(recipe.Predator);
+    public static int ForPredators(Recipe recipe) => recipe.Defence.Poisonous > 0 ? Count : CountFor(recipe.Predator);
 
     private static int CountFor(SpeciesRecipe species) =>
         species.SeesNeighbourMotion || species.TracksMotion || species.SprintSteps > 0 ? MotionCount : BasicCount;
@@ -66,7 +71,7 @@ public static class Senses
 
     static Senses()
     {
-        foreach (int eye in new[] { Target, Neighbour, Threat, Refuge, Motion, OtherFood })
+        foreach (int eye in new[] { Target, Neighbour, Threat, Refuge, Motion, OtherTarget })
             for (int k = 0; k < Sectors; k++)
                 MirrorOf[eye + k] = eye + (k + Sectors / 2) % Sectors;
         foreach (int leftward in new[] { NeighbourHeading, Hearing + 2, Scent + 1, Scent + 3, Scent + 5, Focus + 2, Focus + 4 })

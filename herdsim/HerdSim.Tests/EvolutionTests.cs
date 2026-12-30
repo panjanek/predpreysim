@@ -97,6 +97,22 @@ public class EvolutionTests
         Assert.That(Names().Intersect(special), Is.EqualTo(new[] { Assays.PreyForget, Assays.PredatorsForget }));
     }
 
+    [Test]
+    public void Assays_test_what_looks_are_worth_where_prey_are_poisonous()
+    {
+        string[] Names(params (string, System.Text.Json.Nodes.JsonNode?)[] settings)
+        {
+            var recipe = Small([("evolution.generations", 1), .. settings]);
+            var results = Assays.Run(recipe, Experiment.Run(recipe, new Log(), Make.Threads), 2, Make.Threads);
+            Assert.That(results.Select(r => r.Harmless is null), Is.All.EqualTo(recipe.Defence.Poisonous == 0));
+            return [.. results.Select(r => r.Name)];
+        }
+        string[] special = [Assays.PredatorsNaive, Assays.PoisonousLookHarmless, Assays.HarmlessLookOpposite];
+        Assert.That(Names(("defence.poisonous", 8), ("defence.looksEvolve", "both")).Intersect(special), Is.EqualTo(special));
+        Assert.That(Names(("defence.poisonous", 8)).Intersect(special), Is.EqualTo(special[..2]), "fixed looks are as different as can be");
+        Assert.That(Names().Intersect(special), Is.Empty);
+    }
+
     [TestCase(0.2, 0.05, 1.1, true)]
     [TestCase(0.06, 0.05, 1.1, false)] // warned prey are as calm as others
     [TestCase(0.2, 0.05, 0.9, false)] // not proven to need their neighbours' movement

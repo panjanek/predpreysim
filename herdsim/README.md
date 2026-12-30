@@ -2,7 +2,7 @@
 
 A command-line simulator that evolves predators and prey from random brains and measures whether herd behaviour
 appears: prey staying together, warning each other or fleeing together, predators stalking, hunting in packs or
-surrounding prey. It has no window. It writes numbers for analysis and PNG frames for video.
+surrounding prey. Both can also learn during their lives, and prey can evolve warning colours and mimicry. It has no window. It writes numbers for analysis and PNG frames for video.
 
 It is a separate program from the GUI application in `src/`, which inspired it; they share no code.
 
@@ -67,14 +67,18 @@ are errors, and a recipe can build on another one:
   `headDownSight` prey still notice what is close while their head is down
 - `attack`: confusion by crowds, handling time after a kill, tough prey that need several bites and heal, bonus for
   helpers or for attacking from several sides
+- `defence`: some prey are poisonous. Biting one costs a predator energy and killing it brings nothing, but it survives a single bite if
+  `attack.bites` is higher than 1. Poisonous and harmless prey are two species that breed separately. Every prey has a look, and
+  predators see looks. Usually the two species look completely different; with `looksEvolve` one or both inherit their looks. Which look
+  means poison is drawn anew for every world, so predators have to find out by biting (`looksRedrawn`)
 - `signals`: an alarm that is involuntary, deliberate, or both; range, cost, on/off or graded loudness, and how loud a
   call can be while no predator is in view
 - `scent`: smell of food, prey and predators
 - `prey`, `predator`: numbers, bodies, stamina, senses, brain (`neural` or `rules`), and grouping: whether creatures in
   one world are `unrelated`, `families` or `clones`. Two senses are off by default: `seesNeighbourMotion` (how fast the
   own kind moves) and `tracksMotion` (exact direction and movement of the nearest target or threat). A `symmetric`
-  neural brain treats left and right as mirror images. With `prey.learns` good and bad bites change the connections of
-  the brain during life. Children inherit how fast each connection learns, never what a parent learned. With `startRadius` a species starts close together, not scattered.
+  neural brain treats left and right as mirror images. With `learns` good and bad bites change the connections of
+  the brain during life, for prey where food is poisonous and for predators where prey are. Children inherit how fast each connection learns, never what a parent learned. With `startRadius` a species starts close together, not scattered.
 - `evolution`: generations with a fitness score, or `continuous` life with births and deaths; islands; mutation.
   With `trainingGenerations` each species first evolves against scripted opponents and only then meets the other one
 - `ecology`: energy rules for continuous life
@@ -111,7 +115,7 @@ Deliberate calls count as alarm calls only if all of this holds: over the last f
 3% of the time with a predator in view, and more than five times as often as otherwise; both deaf prey and prey that hear
 calls late die more (95% interval above 1); and by then the rules neither trigger calls nor mute false alarms.
 
-Five more verdicts appear when the recipe leaves room for the behaviour. Each needs the behaviour in the last fifth of the
+Eight more verdicts appear when the recipe leaves room for the behaviour. Each needs the behaviour in the last fifth of the
 generations and an assay whose 95% interval shows that its owners depend on it:
 
 | Verdict | Behaviour | Proof |
@@ -120,6 +124,9 @@ generations and an assay whose 95% interval shows that its owners depend on it:
 | `stalking` | Predators cross the outer half of the prey's sight at no more than half the speed they reach closer by, without just sitting there. | They catch less when prey notice slow predators as early as fast ones. |
 | `packHunting` | Predators catch more per head in a pack than alone. | They catch less when they cannot see each other. |
 | `learning` | At least 65% of what prey eat is good, where half of the food is poisonous. | They score less when they neither remember nor learn. |
+| `predatorsLearn` | Predators are at least twice as choosy as without experience: how much more readily they pick harmless than poisonous prey for a first bite. | They score less when they neither remember nor learn. |
+| `warningColours` | The average looks of poisonous and harmless prey are at least 0.3 apart, where 1 is completely different. | Poisonous prey score less when they look like harmless ones. |
+| `mimicry` | The average looks are less than 0.3 apart. | Harmless prey score less when they look as different from poisonous ones as possible. |
 | `takingCover` | Prey are beside rocks at least twice as often as at random, and at least 1.1 times as often on the side away from a predator as on a random side. | They score less when they cannot see rocks. |
 
 **Assays** rerun the evolved creatures with one thing changed (prey that cannot see each other, deaf prey, signals or
@@ -127,7 +134,7 @@ movement seen 150 steps late, hunters that cannot see their prey's movement, hun
 feel full, fewer or more predators) from the same starting positions, and compare the prey's death rate. Only deaths by
 predators count. Below 1, predators catch less.
 For prey the report also shows how their score changes, which counts food and the cost of moving as well. That makes assays
-without memory (`preyForget`, `predatorsForget`) or without memory and learning (`preyNaive`) a small intelligence test: how much
+without memory (`preyForget`, `predatorsForget`) or without memory and learning (`preyNaive`, `predatorsNaive`) a small intelligence test: how much
 are creatures worth that know nothing of their own past?
 They show whether a behaviour really protects, which density alone cannot. Continuous worlds first settle for four
 epochs. Judge results by several seeds: single runs vary a lot.
@@ -605,6 +612,37 @@ changes the connections of its brain. Verdicts after 350 generations, seeds 211-
 - Food in the open also costs other behaviour. No run herds, and in none does it matter whether prey see neighbours flee in time.
   Approaching unnoticed still helps predators, but less than in the world with grass: prey that notice them early die 0.86 times as
   often (0.79-0.93), compared with 0.49.
+
+**Predators learn whom to bite, and that drives warning colours and mimicry** (`recipes/poisonous-prey.json`,
+`recipes/warning-colours.json`, `recipes/mimicry.json`, `sweeps/poisonous-prey.json`). Half of the 48 prey are poisonous. The two species
+look different, but which look means poison is drawn anew for every world, so no predator is born knowing it. Seeds 501-510, after 200
+generations, of which the first 60 are training. In the controls predators keep their memory cells, but their connections do not change
+during life:
+
+| Whose looks evolve | Question | Predators learn | Control |
+|---|---|---|---|
+| Nobody's | Do predators learn whom to bite? | 9 of 10 | 0 of 10 |
+| Poisonous prey's | Do they get warning colours? | 9 of 10 | 0 of 10 |
+| Harmless prey's | Do they end up looking poisonous? | 10 of 10 | 7 of 10 |
+| Both | Do the species end up looking alike? | 10 of 10 | - |
+
+- Without their experience predators score 0.83 less (0.03 to 1.25), which is more than all they earn (0.62). Newborn ones even prefer
+  poisonous prey, which mostly stand still. After a fifth of their lives they pick harmless prey two to three times as readily.
+- Memory alone is not enough here: in 0 of 10 runs did predators learn with fixed connections.
+- Being recognised protects. Where predators learn, poisonous prey die ten times less often than in the control, and mostly stop fleeing:
+  they move at 0.16 of their top speed when they see a predator, not 0.96. Harmless prey die 2.7 times less often, because predators
+  hunt less. Learning is good for each predator but not for all of them: where all learn, they score 0.62, in the control 0.89.
+- Warning colours: poisonous prey that look like harmless ones score 1.03 less (0.12 to 3.95). In 3 of the 10 runs their look stops
+  half way between the extremes. In a pilot, prey living in families did no better than strangers.
+- Mimicry: ten generations after the species meet, harmless prey score 0.75 less when they are made to look as different from poisonous
+  ones as possible, clearly less in 9 of 10 runs and in 0 of 10 controls. In the first 20 generations their look moves 0.29 towards the
+  poisonous one (0.03 away from it in the control). That they end up alike proves little by itself: chance does that in 7 of 10 controls.
+- Mimicry destroys what it lives on. Once the species look alike, looks tell predators nothing: they stop choosing and in 0 of 10 runs
+  still learn. So at the end looking poisonous no longer helps, and the `mimicry` verdict is met in only 1 of 10 runs. It judges the last
+  generations; `herdsim assay <run> --genomes gen-00070` shows an earlier moment.
+- When both species inherit their looks, no run keeps warning colours, and in none do predators still learn at the end.
+- The poison has to grow step by step while predators train. With the full cost from the start, clumsy beginners lose more than they
+  gain and give up hunting.
 
 ## Code
 

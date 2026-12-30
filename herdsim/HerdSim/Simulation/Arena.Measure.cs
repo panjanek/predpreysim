@@ -37,6 +37,9 @@ public sealed partial class Arena
                 Tally[steps]++;
             }
             Tally[sum] += _nextPace[i];
+            if (!IsPoisonous(i) || !_seesPredator[i]) continue;
+            Tally[Count.PacePoisonousThreatened] += _nextPace[i];
+            Tally[Count.PoisonousThreatened]++;
         }
     }
 

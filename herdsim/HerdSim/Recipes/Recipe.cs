@@ -7,6 +7,8 @@ public enum BrainKind { Neural, Rules }
 public enum Grouping { Unrelated, Families, Clones }
 public enum Cooperation { None, Helpers, Flanking }
 public enum HidingMode { None, Anywhere, Refuges }
+/// <summary>Which prey inherit their looks.</summary>
+public enum Looks { None, Poisonous, Harmless, Both }
 public enum EvolutionMode { Generational, Continuous }
 
 /// <summary>Everything that defines an experiment. Loaded from a recipe JSON file; every value here is the default.</summary>
@@ -22,6 +24,7 @@ public sealed class Recipe
     public HidingRecipe Hiding { get; set; } = new();
     public VigilanceRecipe Vigilance { get; set; } = new();
     public AttackRecipe Attack { get; set; } = new();
+    public DefenceRecipe Defence { get; set; } = new();
     public SignalRecipe Signals { get; set; } = new();
     public ScentRecipe Scent { get; set; } = new();
     public SpeciesRecipe Prey { get; set; } = new();
@@ -143,6 +146,28 @@ public sealed class AttackRecipe
     public float ShareRadius { get; set; } = 0;
 }
 
+/// <summary>Prey that are poisonous, and the looks by which predators may tell them from harmless ones.</summary>
+public sealed class DefenceRecipe
+{
+    /// <summary>
+    /// How many of the prey in each world are poisonous. 0 = none. They and the harmless ones are two species: each breeds only among
+    /// itself, and gets a share of prey.population that matches its share of prey.count.
+    /// </summary>
+    public int Poisonous { get; set; } = 0;
+    /// <summary>Energy a predator loses with every bite into a poisonous prey. Killing one brings nothing.</summary>
+    public float Cost { get; set; } = 0.5f;
+    /// <summary>
+    /// Every prey has a look between two extremes. Usually the two species look completely different. Here one of them or both inherit
+    /// their looks, so that they can come to look like the other species or unlike it. Scripted prey keep the usual looks.
+    /// </summary>
+    public Looks LooksEvolve { get; set; } = Looks.None;
+    /// <summary>
+    /// Which extreme is which is drawn anew for every world, as predators see it. So no predator is born knowing what a look means; it
+    /// can only find out by biting.
+    /// </summary>
+    public bool LooksRedrawn { get; set; } = true;
+}
+
 public sealed class SignalRecipe
 {
     public bool Enabled { get; set; } = false;
@@ -195,7 +220,8 @@ public sealed class SpeciesRecipe
     public bool Symmetric { get; set; } = false;
     /// <summary>
     /// Connections in the neural brain change during life: what a prey did before it ate something good becomes more likely, and less
-    /// likely after poison. How much is up to evolution. Only for prey, in worlds with <see cref="FoodRecipe.Poison"/>.
+    /// likely after poison. How much is up to evolution. For prey in worlds with <see cref="FoodRecipe.Poison"/>, and for predators in
+    /// worlds with <see cref="DefenceRecipe.Poisonous"/> prey.
     /// </summary>
     public bool Learns { get; set; } = false;
     public float Speed { get; set; } = 1;

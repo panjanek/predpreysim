@@ -7,7 +7,16 @@ namespace HerdSim.Evolution;
 /// <summary>Totals of one assay and how the prey's death rate compares with the unchanged creatures (95% interval).</summary>
 /// <param name="ScoreChange">How much better or worse off prey are, counting food and costs. Not a number in continuous mode, which has no score.</param>
 public sealed record AssayResult(string Name, Tally Total, double HazardRatio, double Low, double High,
-    double ScoreChange = double.NaN, double ScoreLow = double.NaN, double ScoreHigh = double.NaN);
+    double ScoreChange = double.NaN, double ScoreLow = double.NaN, double ScoreHigh = double.NaN)
+{
+    /// <summary>The same for the score of predators, of poisonous and of harmless prey, in worlds with poisonous prey.</summary>
+    public Change? Predators { get; init; }
+    public Change? Poisonous { get; init; }
+    public Change? Harmless { get; init; }
+}
+
+/// <summary>A difference with its 95% interval.</summary>
+public sealed record Change(double Value, double Low, double High);
 
 /// <summary>
 /// Reruns evolved creatures with one sense or condition changed. All assays use the same starting positions,
@@ -18,7 +27,8 @@ public static class Assays
     public const string Unchanged = "unchanged", PreyBlind = "preyBlindToEachOther", PredatorsBlind = "predatorsBlindToEachOther",
         Deaf = "deaf", DelayedSignals = "delayedSignals", PreyBlindToMotion = "preyBlindToMotion", DelayedMotion = "delayedMotion",
         TargetMotionUnseen = "targetMotionUnseen", AlwaysNoticed = "alwaysNoticed", PreyFeelStarved = "preyFeelStarved", PreyFeelFull = "preyFeelFull",
-        PreyForget = "preyForget", PreyNaive = "preyNaive", PredatorsForget = "predatorsForget",
+        PreyForget = "preyForget", PreyNaive = "preyNaive", PredatorsForget = "predatorsForget", PredatorsNaive = "predatorsNaive",
+        PoisonousLookHarmless = "poisonousLookHarmless", HarmlessLookOpposite = "harmlessLookOpposite",
         PreyBlindToRocks = "preyBlindToRocks", PredatorsBlindToRocks = "predatorsBlindToRocks", GlassRocks = "glassRocks", PackPrefix = "packOf";
 
     public static readonly int[] PackSizes = [1, 2, 4, 6];
@@ -38,7 +48,15 @@ public static class Assays
             var (ratio, low, high) = Compare(evaluation.Arenas, reference);
             var (change, changeLow, changeHigh) = recipe.Evolution.Mode == EvolutionMode.Continuous ? (double.NaN, double.NaN, double.NaN)
                 : CompareScores(evaluation.Arenas, reference);
-            results.Add(new AssayResult(name, evaluation.Total(), ratio, low, high, change, changeLow, changeHigh));
+            var result = new AssayResult(name, evaluation.Total(), ratio, low, high, change, changeLow, changeHigh);
+            if (recipe.Defence.Poisonous > 0)
+                result = result with
+                {
+                    Predators = CompareAverages(evaluation.Arenas, reference, Count.PredatorScore, Count.PredatorsAtStart),
+                    Poisonous = CompareAverages(evaluation.Arenas, reference, Count.PoisonousScore, Count.PoisonousAtStart),
+                    Harmless = CompareHarmless(evaluation.Arenas, reference),
+                };
+            results.Add(result);
         }
 
         Assay(Unchanged);
@@ -70,6 +88,13 @@ public static class Assays
             Assay(PreyNaive, new Handicap { PreyNaive = true });
         if (HasMemory(recipe.Predator))
             Assay(PredatorsForget, new Handicap { PredatorsForget = true });
+        if (recipe.Defence.Poisonous > 0 && recipe.Predator.Count > 0)
+        {
+            Assay(PredatorsNaive, new Handicap { PredatorsNaive = true });
+            Assay(PoisonousLookHarmless, new Handicap { PoisonousLookHarmless = true });
+            if (recipe.Defence.LooksEvolve != Looks.None)
+                Assay(HarmlessLookOpposite, new Handicap { HarmlessLookOpposite = true });
+        }
         if (recipe.Rocks.Count > 0)
         {
             Assay(PreyBlindToRocks, new Handicap { PreyBlindToRocks = true });
@@ -118,7 +143,25 @@ public static class Assays
     private static (double Change, double Low, double High) CompareScores(IReadOnlyList<Arena> changed, IReadOnlyList<Arena> reference)
     {
         static double Score(Arena arena) => arena.Tally.Ratio(Count.PreyScore, Count.PreyAtStart);
-        double[] changes = [.. changed.Zip(reference, (a, b) => Score(a) - Score(b))];
+        return Difference(changed, reference, Score);
+    }
+
+    private static Change CompareAverages(IReadOnlyList<Arena> changed, IReadOnlyList<Arena> reference, Count sum, Count number)
+    {
+        var (value, low, high) = Difference(changed, reference, arena => arena.Tally.Ratio(sum, number));
+        return new Change(value, low, high);
+    }
+
+    private static Change CompareHarmless(IReadOnlyList<Arena> changed, IReadOnlyList<Arena> reference)
+    {
+        var (value, low, high) = Difference(changed, reference, arena => (arena.Tally[Count.PreyScore] - arena.Tally[Count.PoisonousScore])
+            / (arena.Tally[Count.PreyAtStart] - arena.Tally[Count.PoisonousAtStart]));
+        return new Change(value, low, high);
+    }
+
+    private static (double Value, double Low, double High) Difference(IReadOnlyList<Arena> changed, IReadOnlyList<Arena> reference, Func<Arena, double> score)
+    {
+        double[] changes = [.. changed.Zip(reference, (a, b) => score(a) - score(b))];
         return Bootstrap(changes.Length, pick => Enumerable.Range(0, changes.Length).Average(i => changes[pick(i)]));
     }
 

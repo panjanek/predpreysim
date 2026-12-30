@@ -1,0 +1,16 @@
+{
+  "name": "poisonous-prey",
+  "description": "Do predators learn whom to bite, do warning colours and mimicry evolve, and do they need predators that learn?",
+  "recipe": "../recipes/poisonous-prey.json",
+  "seeds": [501, 502, 503, 504, 505, 506, 507, 508, 509, 510],
+  "variants": {
+    "fixed": {},
+    "poisonous": { "defence.looksEvolve": "poisonous" },
+    "harmless": { "defence.looksEvolve": "harmless" },
+    "both": { "defence.looksEvolve": "both" },
+    // Predators keep their memory cells, but their connections stay as they were born.
+    "fixed-memory": { "predator.learns": false },
+    "poisonous-memory": { "defence.looksEvolve": "poisonous", "predator.learns": false },
+    "harmless-memory": { "defence.looksEvolve": "harmless", "predator.learns": false }
+  }
+}

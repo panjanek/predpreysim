@@ -77,7 +77,7 @@ public sealed partial class Arena
             int victim = FindVictim(i, found, out int crowd);
             if (victim < 0) continue;
             Tally[Count.Attacks]++;
-            if (_rng.Chance(SuccessChance(victim, crowd, found)) && Bite(victim))
+            if (_rng.Chance(SuccessChance(victim, crowd, found)) && Bite(i, victim))
             {
                 Kill(i, victim, found);
                 Busy[i] = _recipe.Attack.HandlingSteps;
@@ -90,8 +90,9 @@ public sealed partial class Arena
     }
 
     /// <summary>Wounds a prey. Returns true if it cannot survive.</summary>
-    private bool Bite(int victim)
+    private bool Bite(int predator, int victim)
     {
+        TastePrey(predator, victim);
         Health[victim] -= 1f / _recipe.Attack.Bites;
         return Health[victim] < 1e-4f; // thirds do not add up to exactly one
     }
@@ -145,6 +146,7 @@ public sealed partial class Arena
         var attack = _recipe.Attack;
         float x = X[victim], y = Y[victim];
         Tally[Count.Kills]++;
+        if (IsPoisonous(victim)) Tally[Count.PoisonousKills]++;
         LatestKills.Add((x, y));
 
         if (Surround(x, y, attack.AssistRadius, found).Predators > 1)
@@ -156,7 +158,7 @@ public sealed partial class Arena
             Tally[Count.EncirclementSamples]++;
         }
 
-        float energy = _continuous ? _recipe.Ecology.KillEnergy : 1;
+        float energy = IsPoisonous(victim) ? 0 : _continuous ? _recipe.Ecology.KillEnergy : 1;
         int sharing = attack.ShareRadius > 0 ? Near(X, Y, PredatorStart, Alive.Length, x, y, attack.ShareRadius, found) : 0;
         if (sharing == 0)
             Gain(predator, energy);

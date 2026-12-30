@@ -1,0 +1,6 @@
+{
+  "extends": "poisonous-prey.json",
+  "name": "warning-colours",
+  "description": "Poisonous prey inherit their looks and harmless ones all look the same. Do poisonous prey come to look different?",
+  "defence": { "looksEvolve": "poisonous" }
+}

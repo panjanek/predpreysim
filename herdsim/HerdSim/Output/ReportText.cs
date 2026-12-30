@@ -13,6 +13,7 @@ public static class ReportText
     [
         ("alarm calls", s => s.AlarmCalls), ("escape together", s => s.EscapeTogether), ("stalking", s => s.Stalking), ("pack hunting", s => s.PackHunting),
         ("learning", s => s.Learning), ("taking cover", s => s.TakingCover),
+        ("predators learn", s => s.PredatorsLearn), ("warning colours", s => s.WarningColours), ("mimicry", s => s.Mimicry),
     ];
 
     public static void OneRun(RunFolder folder, string[]? columns)
@@ -44,6 +45,7 @@ public static class ReportText
             Console.WriteLine($"\nChange of the prey's score{(summary.End.TryGetValue("preyScore", out double now) ? $", now {now:F1}," : "")} when one thing changes for them (below 0 they are worse off, 95% interval):");
             Print([["assay", "change", "low", "high"], .. scores.Select(x => new[] { x.Key, Signed(x.Value.ScoreChange!.Value), Signed(x.Value.ScoreLow!.Value), Signed(x.Value.ScoreHigh!.Value) })]);
         }
+        PrintKinds(summary.Assays.Where(x => x.Value.Predators is not null).Select(x => (x.Key, x.Value.Predators, x.Value.Poisonous, x.Value.Harmless)));
         var packs = summary.Assays.Where(x => IsPack(x.Key)).ToList();
         if (packs.Count > 0)
         {
@@ -65,6 +67,12 @@ public static class ReportText
                 + (summary.GoodFoodByAge is { } ages && ages.TryGetValue(Evolution.Assays.Unchanged, out var shares) ? $" In each twentieth of their lives: {string.Join(' ', shares.Select(s => $"{100 * s:F0}"))} %." : ""));
         if (summary.TakingCover is { } cover)
             Console.WriteLine($"Taking cover: {(cover ? "yes" : "no")}. Prey were beside a rock {summary.End["besideRock"]:F1} times as often as at random, and then on the side away from a nearby predator {summary.End["farSide"]:F2} times as often.");
+        if (summary.PredatorsLearn is { } learn)
+            Console.WriteLine($"Predators learn: {(learn ? "yes" : "no")}. Where they had the choice, they picked harmless prey for a first bite {summary.End["choosiness"]:F1} times as readily as poisonous ones."
+                + (summary.NaiveChoosinessShare is { } naive ? $" Without experience they were {naive:F2} times as choosy." : "")
+                + (summary.ChoosinessByAge is { } parts && parts.TryGetValue(Evolution.Assays.Unchanged, out var choices) ? $" In each twentieth of their lives: {string.Join(' ', choices.Select(c => $"{c:F1}"))}." : ""));
+        if (summary.WarningColours is { } warning)
+            Console.WriteLine($"Warning colours: {(warning ? "yes" : "no")}. Mimicry: {(summary.Mimicry == true ? "yes" : "no")}. The average look of poisonous prey was {summary.End["lookPoisonous"]:F2}, of harmless ones {summary.End["lookHarmless"]:F2}; on average they were {summary.End["lookContrast"]:F2} apart.");
         PrintGenes("Prey", summary.PreyGenes);
         PrintGenes("Predator", summary.PredatorGenes);
         string chart = Path.Combine(folder.Location, "report.png");
@@ -92,6 +100,9 @@ public static class ReportText
             name => !IsPack(name), x => x.Ratio is null ? "-" : $"{x.Ratio:F2}{(x.Low > 1 || x.High < 1 ? "*" : "")}");
         CompareAssays(groups, "\nChange of the prey's score when one thing changes for them, per seed (below 0 they are worse off, * = 95% interval excludes 0):",
             IsAboutPrey, x => x.ScoreChange is not { } change ? "-" : $"{Signed(change)}{(x.ScoreLow > 0 || x.ScoreHigh < 0 ? "*" : "")}");
+        foreach (var (who, of) in new (string, Func<Summary.Outcome, Change?>)[] { ("predators'", x => x.Predators), ("poisonous prey's", x => x.Poisonous), ("harmless prey's", x => x.Harmless) })
+            CompareAssays([.. groups.Where(g => g.First().Recipe.Defence.Poisonous > 0)], $"\nChange of the {who} score when predators neither remember nor learn, or prey look different to them, per seed (* = 95% interval excludes 0):",
+                IsAboutPoison, x => of(x) is not { } change ? "-" : $"{Signed(change.Value)}{(change.Low > 0 || change.High < 0 ? "*" : "")}");
         CompareAssays(groups, "\nKills per predator by pack size, per seed (rising = hunting together pays):", IsPack, x => $"{x.KillsPerPredator:F2}");
         string chart = Path.Combine(root, "comparison.png");
         Charts.PerSeed(Path.GetFileName(Path.GetFullPath(root)), [.. groups.Select(g => (g.Key, g.Select(r => r.Summary.End).ToList()))], show, chart);
@@ -99,6 +110,10 @@ public static class ReportText
     }
 
     private static bool IsAboutPrey(string assay) => assay.StartsWith("prey");
+
+    private static bool IsAboutPoison(string assay) => assay is Evolution.Assays.PredatorsForget or Evolution.Assays.PredatorsNaive or Evolution.Assays.PoisonousLookHarmless or Evolution.Assays.HarmlessLookOpposite;
+
+    private static string[] Cells(Change? change) => change is null ? ["-", ""] : [Signed(change.Value), $"({Signed(change.Low)} to {Signed(change.High)})"];
 
     private static bool IsPack(string assay) => assay.StartsWith(Evolution.Assays.PackPrefix);
 
@@ -112,7 +127,22 @@ public static class ReportText
             string.Join(' ', g.OrderBy(r => r.Summary.Seed).Select(r => r.Summary.Assays.TryGetValue(name, out var x) ? cell(x) : "-")))).ToArray())]);
     }
 
-    public static void Assays(IEnumerable<AssayResult> results) => Print(
+    /// <summary>What changes for predators, poisonous and harmless prey, in worlds that have them.</summary>
+    private static void PrintKinds(IEnumerable<(string Assay, Change? Predators, Change? Poisonous, Change? Harmless)> all)
+    {
+        var assays = all.Where(x => IsAboutPoison(x.Assay)).ToList();
+        if (assays.Count == 0) return;
+        Console.WriteLine($"\nChange of each species' score when predators neither remember nor learn, or prey look different to them (below 0 they are worse off, 95% interval):");
+        Print([["assay", "predators", "", "poisonous prey", "", "harmless prey", ""], .. assays.Select(x => (string[])[x.Assay, .. Cells(x.Predators), .. Cells(x.Poisonous), .. Cells(x.Harmless)])]);
+    }
+
+    public static void Assays(IReadOnlyList<AssayResult> results)
+    {
+        PrintOverview(results);
+        PrintKinds(results.Where(r => r.Predators is not null).Select(r => (r.Name, r.Predators, r.Poisonous, r.Harmless)));
+    }
+
+    private static void PrintOverview(IEnumerable<AssayResult> results) => Print(
     [
         ["assay", "death rate vs unchanged", "low", "high", "prey score vs unchanged", "low", "high", "kills/predator", "preyDensity", "encirclement"],
         .. results.Select(r =>
@@ -179,6 +209,8 @@ public static class ReportText
                 .. recipe.Prey.SeesNeighbourMotion ? new[] { "paceWarned", "paceUnaware" } : [],
                 .. recipe.Vigilance.StillVisibility < 1 ? new[] { "huntPaceMiddle", "huntPaceClose" } : [],
                 .. recipe.Food.Poison > 0 ? new[] { "preyScore", "eaten", "goodFood" } : [],
+                .. recipe.Defence.Poisonous > 0 ? new[] { "predatorScore", "goodBites", "choosiness", "hazardPoisonous", "hazardHarmless" } : [],
+                .. recipe.Defence.LooksEvolve != Looks.None ? new[] { "lookPoisonous", "lookHarmless", "lookContrast" } : [],
                 .. recipe.Rocks.Count > 0 ? new[] { "besideRock", "farSide" } : [],
                 .. recipe.Hiding.Mode != HidingMode.None ? new[] { "hidingThreatened", "hidingCalm" } : [],
                 .. recipe.Hunger.PreyLasts > 0 ? new[] { "preyAlive", "starved" } : [],

@@ -98,7 +98,7 @@ public class LearningTests
         arena.Step();
         float[] Eye(int first) => brain.Sensed[first..(first + Senses.Sectors)];
         Assert.That(Eye(Senses.Target), Is.EqualTo(new[] { 1 - MathF.Sqrt(401) / 60, 0, 0, 0, 0, 0, 0, 0 }).Within(1e-4));
-        Assert.That(Eye(Senses.OtherFood), Is.EqualTo(new[] { 0, 0, 0, 1 - MathF.Sqrt(401) / 60, 0, 0, 0, 0 }).Within(1e-4));
+        Assert.That(Eye(Senses.OtherTarget), Is.EqualTo(new[] { 0, 0, 0, 1 - MathF.Sqrt(401) / 60, 0, 0, 0, 0 }).Within(1e-4));
     }
 
     [TestCase(0, new[] { false, false, false })]
@@ -240,7 +240,6 @@ public class LearningTests
     [TestCase("""{ "food": { "items": 2, "poison": 1 }, "prey": { "brain": "rules" } }""", "neural")]
     [TestCase("""{ "food": { "items": 2, "swaps": 1 } }""", "swaps")]
     [TestCase("""{ "prey": { "learns": true } }""", "nothing else to learn from")]
-    [TestCase("""{ "predator": { "learns": true } }""", "not supported")]
     public void Recipes_where_learning_makes_no_sense_are_rejected(string json, string message) =>
         Assert.That(() => RecipeLoader.FromJson(json), Throws.TypeOf<UserError>().With.Message.Contains(message));
 }

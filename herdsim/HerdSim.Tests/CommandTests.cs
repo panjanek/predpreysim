@@ -21,6 +21,22 @@ public class CommandTests
         return (folder, recipe);
     }
 
+    private static readonly Lock Printing = new();
+
+    /// <summary>What an action writes to the console. Tests run side by side but share one console, so they take turns.</summary>
+    private static string Printed(Action action)
+    {
+        lock (Printing)
+        {
+            var before = Console.Out;
+            var text = new StringWriter();
+            Console.SetOut(TextWriter.Synchronized(text));
+            try { action(); }
+            finally { Console.SetOut(before); }
+            return text.ToString();
+        }
+    }
+
     [Test]
     public void A_run_can_be_reported_assayed_and_rendered()
     {
@@ -115,22 +131,56 @@ public class CommandTests
         Assert.That(new[] { summary.Learning, summary.TakingCover }, Has.None.Null);
         Assert.That(summary.GoodFoodByAge!.Values, Has.Exactly(2).Items.And.All.Length.EqualTo(HerdSim.Simulation.Tally.LifeParts));
 
-        var before = Console.Out;
-        var text = new StringWriter();
-        Console.SetOut(text);
-        try
+        string text = Printed(() =>
         {
             Command.Report([run]);
             Command.Report([results]);
-        }
-        finally { Console.SetOut(before); }
-        Assert.That(text.ToString(), Does.Contain("Learning: ").And.Contain("Taking cover: ").And.Contain("preyNaive").And.Contain("goodFood").And.Contain("besideRock"));
+        });
+        Assert.That(text, Does.Contain("Learning: ").And.Contain("Taking cover: ").And.Contain("preyNaive").And.Contain("goodFood").And.Contain("besideRock"));
 
         Command.Render([run, "--steps", "2", "--size", "400"]);
         using var image = SKBitmap.Decode(Directory.GetFiles(Path.Combine(run, "frames"))[0]);
         var stone = SKColor.Parse("#b8b4ac");
         double share = image.Pixels.Count(p => p == stone) / (400.0 * 400);
         Assert.That(share, Is.EqualTo(8 * Math.PI * 400 / 160_000).Within(0.01), "all of every rock, also where it reaches over the edge");
+    }
+
+    [Test]
+    public void A_world_with_poisonous_prey_can_be_reported_and_drawn()
+    {
+        var (folder, recipe) = Prepare();
+        string results = Path.Combine(folder, "out"), run = Path.Combine(results, "seed-1");
+        Command.Run([recipe, "--seeds", "1-2", "--out", results, "--set", "defence.poisonous=2", "--set", "defence.looksEvolve=both", "--set", "predator.learns=true", "--set", "attack.killRadius=15"]);
+        var summary = new RunFolder(run).LoadSummary();
+        Assert.That(new[] { summary.PredatorsLearn, summary.WarningColours, summary.Mimicry }, Has.None.Null);
+        Assert.That(summary.ChoosinessByAge!.Values, Has.Exactly(2).Items.And.All.Length.EqualTo(HerdSim.Simulation.Tally.LifeParts));
+        Assert.That(summary.PreyGenes, Does.ContainKey("look"));
+        var outcome = summary.Assays[Assays.HarmlessLookOpposite];
+        Assert.That(new[] { outcome.Predators, outcome.Poisonous, outcome.Harmless }, Has.None.Null);
+
+        string text = Printed(() =>
+        {
+            Command.Report([run]);
+            Command.Report([results]);
+        });
+        Assert.That(text, Does.Contain("Predators learn: ").And.Contain("Warning colours: ").And.Contain("predatorsNaive").And.Contain("choosiness").And.Contain("harmless prey's score"));
+        text = Printed(() => Command.Assay([run, "--genomes", "gen-00003", "--worlds", "2"]));
+        Assert.That(text, Does.Match(@"harmlessLookOpposite +\S+ +\(\S+ to \S+\)"), "an earlier generation shows the change for each kind of prey, too");
+        Command.Render([run, "--steps", "2", "--size", "400"]);
+        Assert.That(Directory.GetFiles(Path.Combine(run, "frames")), Is.Not.Empty);
+    }
+
+    [Test]
+    public void Frames_show_the_look_of_prey()
+    {
+        var recipe = Make.Recipe(("prey.count", 20), ("prey.population", 20), ("prey.brain", "rules"), ("defence.poisonous", 10), ("defence.looksEvolve", "both"), ("predator.count", 0));
+        float[] Genome(float look) => [.. new float[HerdSim.Brains.Brain.ForPrey(recipe).GenomeSize - 1], look];
+        string folder = Make.TemporaryFolder();
+        FrameRenderer.Render(recipe, new Genomes([Genome(5), Genome(-5)], []), folder, steps: 1, every: 1, size: 400, world: 1);
+        using var image = SKBitmap.Decode(Path.Combine(folder, "frame-00000.png"));
+        var arena = Enumerable.Range(60, 390).SelectMany(y => Enumerable.Range(18, 390).Select(x => image.GetPixel(x, y))).ToList();
+        int Count(string color) => arena.Count(c => c == SKColor.Parse(color));
+        Assert.That(new[] { Count("#ee7fac"), Count("#257de0") }, Is.All.GreaterThan(50), "poisonous prey pink, harmless ones blue");
     }
 
     [Test]

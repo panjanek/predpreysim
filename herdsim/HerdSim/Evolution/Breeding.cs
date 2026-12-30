@@ -35,6 +35,29 @@ public static class Breeding
         return next;
     }
 
+    /// <summary>How many of the prey genomes, the first ones, belong to poisonous prey.</summary>
+    public static int PoisonousShare(Recipe recipe, int population) => population * recipe.Defence.Poisonous / recipe.Prey.Count;
+
+    /// <summary>The next generation of prey. Poisonous and harmless prey breed among themselves.</summary>
+    public static float[][] NextPrey(IBrain brain, float[][] parents, double[] fitness, Recipe recipe, ref Rng rng)
+    {
+        int poisonous = PoisonousShare(recipe, parents.Length);
+        if (poisonous == 0) return NextGeneration(brain, parents, fitness, recipe.Evolution, ref rng);
+        return [.. NextGeneration(brain, parents[..poisonous], fitness[..poisonous], recipe.Evolution, ref rng),
+            .. NextGeneration(brain, parents[poisonous..], fitness[poisonous..], recipe.Evolution, ref rng)];
+    }
+
+    /// <summary>Decides which prey genome plays in which place. Poisonous prey take the first places.</summary>
+    public static int[][] ComposePrey(Recipe recipe, int worlds, int perWorld, int population, ref Rng rng)
+    {
+        var (species, poisonous) = (recipe.Prey, perWorld == 0 ? 0 : PoisonousShare(recipe, population));
+        if (poisonous == 0) return Compose(worlds, perWorld, population, species.Grouping, species.FamilySize, ref rng);
+        int places = recipe.Defence.Poisonous;
+        var first = Compose(worlds, places, poisonous, species.Grouping, species.FamilySize, ref rng);
+        var second = Compose(worlds, perWorld - places, population - poisonous, species.Grouping, species.FamilySize, ref rng);
+        return [.. first.Zip(second, (a, b) => (int[])[.. a, .. b.Select(genome => genome + poisonous)])];
+    }
+
     /// <summary>
     /// Decides which genome plays in which place. Every genome is used equally often (give or take one),
     /// and creatures from the same group of the grouping rule share a genome.

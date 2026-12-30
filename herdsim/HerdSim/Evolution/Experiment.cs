@@ -55,7 +55,7 @@ public static class Experiment
             {
                 var (prey, predators) = population[i];
                 population[i] = new Genomes(
-                    prey.Length == 0 ? prey : Breeding.NextGeneration(preyBrain, prey, trials[i].Prey.PreyFitness(prey.Length), now.Evolution, ref rng),
+                    prey.Length == 0 ? prey : Breeding.NextPrey(preyBrain, prey, trials[i].Prey.PreyFitness(prey.Length), now, ref rng),
                     predators.Length == 0 ? predators : Breeding.NextGeneration(predatorBrain, predators, trials[i].Predators.PredatorFitness(predators.Length), now.Evolution, ref rng));
             }
             if (islands > 1 && (g + 1) % recipe.Evolution.MigrationEvery == 0)

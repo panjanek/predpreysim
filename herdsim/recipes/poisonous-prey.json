@@ -1,0 +1,25 @@
+{
+  "name": "poisonous-prey",
+  "description": "Half of the prey are poisonous and look different, but which look means poison is drawn anew for every world. Do predators find out during their lives?",
+  "world": { "steps": 1400 },
+  // Two bites kill, and wounds do not heal. So a poisonous prey survives if a predator learns from its first bite.
+  "attack": { "confusion": 0, "handlingSteps": 40, "failedAttackSteps": 10, "bites": 2, "healingSteps": 1000000 },
+  "defence": { "poisonous": 24, "cost": 0.3 },
+  "prey": {
+    "count": 48, "population": 192, "hiddenNeurons": 8, "symmetric": true, "tracksMotion": true,
+    "scriptedPace": 0.25, "speed": 1.2, "neighbourVision": 60, "moveCost": 0.002
+  },
+  "predator": {
+    "count": 6, "population": 48, "hiddenNeurons": 16, "symmetric": true, "tracksMotion": true, "learns": true,
+    "speed": 1.5, "vision": 120
+  },
+  // The poison grows step by step while predators train. Clumsy beginners would otherwise lose more than they gain, and give up hunting.
+  "schedule": [
+    { "generation": 0, "set": { "defence.cost": 0, "attack.bites": 1 } },
+    { "generation": 15, "set": { "defence.cost": 0.1 } },
+    { "generation": 30, "set": { "defence.cost": 0.2, "attack.bites": 2 } },
+    { "generation": 45, "set": { "defence.cost": 0.3 } }
+  ],
+  "evolution": { "generations": 200, "trainingGenerations": 60, "worlds": 48 },
+  "output": { "assayWorlds": 128, "checkpointEvery": 10 }
+}

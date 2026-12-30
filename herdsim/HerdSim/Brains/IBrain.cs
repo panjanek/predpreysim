@@ -28,7 +28,11 @@ public interface IBrain
 
 public static class Brain
 {
-    public static IBrain ForPrey(Recipe recipe) => Create(recipe.Prey, Senses.ForPrey(recipe));
+    public static IBrain ForPrey(Recipe recipe)
+    {
+        var brain = Create(recipe.Prey, Senses.ForPrey(recipe));
+        return recipe.Defence.LooksEvolve != Looks.None ? new BodyBrain(brain) : brain;
+    }
 
     public static IBrain ForPredators(Recipe recipe) => Create(recipe.Predator, Senses.ForPredators(recipe));
 

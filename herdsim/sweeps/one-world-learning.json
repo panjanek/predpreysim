@@ -1,0 +1,18 @@
+{
+  "name": "one-world-learning",
+  "description": "Do learning, hiding behind rocks and pack hunting evolve side by side, and does learning need connections that change during life?",
+  "recipe": "../recipes/one-world-learning.json",
+  "seeds": [211, 212, 213, 214, 215, 216],
+  "variants": {
+    // The README also counts seeds 217-220 of this one.
+    "learning": {},
+    // Prey keep their memory cells, but their connections stay as they were born.
+    "memory-only": { "prey.learns": false },
+    // Only grass, as in one-world-long-lives.json, so that nothing draws prey away from the rocks.
+    "rocks-only": { "prey.learns": false, "food.poison": 0, "food.items": 0, "food.eatRadius": 3, "food.pastureIncome": 0.01 },
+    // Grass, fewer items and twice as many predators.
+    "danger": { "food.items": 32, "food.pastureIncome": 0.01, "predator.count": 8 },
+    // Good and poisonous food trade places in the middle of every life.
+    "swap": { "food.swaps": 1 }
+  }
+}

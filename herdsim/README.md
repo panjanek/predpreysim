@@ -571,6 +571,41 @@ rows put both kinds of predators against the usual prey:
 - Prey pass the escaping verdict more often, but they are not better at surviving: the usual predators catch 1.67 times as many of
   them (1.43-1.95). One possible reason is practice: they grazed with heads down as in the final world for 155 generations, the usual prey for 350.
 
+**Learning and packs evolve side by side, hiding behind rocks does not** (`recipes/one-world-learning.json`,
+`sweeps/one-world-learning.json`). The world with longer lives gets 20 rocks and, instead of grass, two kinds of food items. One kind
+is poisonous, and which one is drawn anew for every life, so no gene can know it. Every bite tells a prey whether it was good, and
+changes the connections of its brain. Verdicts after 350 generations, seeds 211-220 (the comparisons use the first four or six):
+
+| World | Learning | Packs | Hiding behind rocks | Good food | Prey's score |
+|---|---|---|---|---|---|
+| The recipe | 10 of 10 | 10 of 10 | 0 of 10 | 90% | 36.5 |
+| Memory alone, connections stay fixed | 3 of 6 | 6 of 6 | 0 of 6 | 67% | 7.0 |
+| Only grass and rocks | - | 6 of 6 | 3 of 6 | - | - |
+| Grass, fewer items, 8 predators instead of 4 | 4 of 4 | 3 of 4 | 0 of 4 | 92% | 33.9 |
+
+- Prey learn fast. In the first twentieth of their lives 66% of what they eat is good, in the second 88%, and later 93%. When good and
+  poisonous food trade places in the middle of a life (seeds 201-204), the share drops to 34% and is back at 88% after 400 steps.
+- Memory cells can do the same, but worse. With fixed connections three runs learn slowly and three hardly at all. On the same six
+  seeds the changing connections bring 23 percentage points more good food (95% interval 8-38) and 30 points more score (24-36).
+- The intelligence test, as the change of the prey's score when something is erased (mean and range of the 10 runs):
+
+| Erased | Change of score | Clear loss |
+|---|---|---|
+| Memory | -4.4 (-9.5 to -1.5) | 10 of 10 |
+| Memory and learning | -41.8 (-44.5 to -35.4) | 10 of 10 |
+| Sight of rocks | -0.6 (-2.1 to 1.6) | 7 of 10 |
+
+- Predators use their memory as well: without it they catch 0.83 times as much (0.73-0.95), clearly less in 6 of 10 runs.
+- Rocks mostly stand in the way. Prey are beside them as often as at random (1.05 times), and not more often on the side away from a
+  predator (0.91). In one run they even score clearly better when they cannot see rocks. Some grass with fewer items, dearer items or
+  more and smaller rocks did not change that (12 runs, seeds 205-208).
+- The likely reason is that food lies in the open and brings far more than hiding saves. With grass everywhere, prey live beside rocks
+  in 5 of 6 runs, 4.6 to 5.6 times as often as at random. Two of these five miss the verdict narrowly: they are on the side
+  away from a predator 1.09 times as often as on a random side, and 1.1 is needed. At least 4 of 6 verdicts had been expected.
+- Food in the open also costs other behaviour. No run herds, and in none does it matter whether prey see neighbours flee in time.
+  Approaching unnoticed still helps predators, but less than in the world with grass: prey that notice them early die 0.86 times as
+  often (0.79-0.93), compared with 0.49.
+
 ## Code
 
 - `HerdSim/Recipes`: settings, merging, validation, schedule

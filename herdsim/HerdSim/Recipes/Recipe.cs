@@ -16,6 +16,7 @@ public sealed class Recipe
     public string Description { get; set; } = "";
     public int Seed { get; set; } = 1;
     public WorldRecipe World { get; set; } = new();
+    public RockRecipe Rocks { get; set; } = new();
     public FoodRecipe Food { get; set; } = new();
     public HungerRecipe Hunger { get; set; } = new();
     public HidingRecipe Hiding { get; set; } = new();
@@ -44,6 +45,15 @@ public sealed class WorldRecipe
     public int Steps { get; set; } = 800;
 }
 
+/// <summary>Round rocks at random places, drawn anew for every world. Nobody can see, walk or grow through them; sounds and scents pass.</summary>
+public sealed class RockRecipe
+{
+    public int Count { get; set; } = 0;
+    public float Radius { get; set; } = 20;
+    /// <summary>Distance from its surface at which creatures notice a rock.</summary>
+    public float Sight { get; set; } = 60;
+}
+
 public sealed class FoodRecipe
 {
     /// <summary>Energy every grazing prey gains per step, wherever it is. 0 turns the pasture off.</summary>
@@ -60,6 +70,13 @@ public sealed class FoodRecipe
     /// <summary>0 scatters items over the whole arena; otherwise they grow in this many round patches.</summary>
     public int Patches { get; set; } = 0;
     public float PatchRadius { get; set; } = 40;
+    /// <summary>
+    /// Energy lost with a poisonous item. 0 = all items are good. Otherwise they come in two kinds that look different, half of each.
+    /// One is good and the other poisonous, drawn anew for every life, so prey can only find out by tasting. Scripted prey eat both.
+    /// </summary>
+    public float Poison { get; set; } = 0;
+    /// <summary>How many times during a life the good and the poisonous kind swap, evenly spread.</summary>
+    public int Swaps { get; set; } = 0;
 }
 
 /// <summary>
@@ -176,6 +193,11 @@ public sealed class SpeciesRecipe
     public int HiddenNeurons { get; set; } = 8;
     /// <summary>Neural brains treat left and right as mirror images, so nothing has to be learned twice. The rule brain always does.</summary>
     public bool Symmetric { get; set; } = false;
+    /// <summary>
+    /// Connections in the neural brain change during life: what a prey did before it ate something good becomes more likely, and less
+    /// likely after poison. How much is up to evolution. Only for prey, in worlds with <see cref="FoodRecipe.Poison"/>.
+    /// </summary>
+    public bool Learns { get; set; } = false;
     public float Speed { get; set; } = 1;
     /// <summary>Largest turn per step, in radians.</summary>
     public float MaxTurn { get; set; } = 0.4f;

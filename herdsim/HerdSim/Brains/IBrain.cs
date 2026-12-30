@@ -15,16 +15,27 @@ public interface IBrain
 
     void Think(ReadOnlySpan<float> genome, ReadOnlySpan<float> senses, Span<float> actions);
 
+    /// <summary>How many numbers the brain needs to keep what a creature learned. 0 if it does not learn.</summary>
+    int ExperienceSize => 0;
+
+    /// <summary>Thinks with a brain that changes during life. The reward says how good the latest experience was, from -1 to 1; 0 = nothing happened.</summary>
+    void ThinkAndLearn(ReadOnlySpan<float> genome, ReadOnlySpan<float> senses, Span<float> actions, Span<float> experience, float reward) =>
+        Think(genome, senses, actions);
+
     /// <summary>Overwrites parts of the child with matching parts of the other parent.</summary>
     void Cross(Span<float> child, ReadOnlySpan<float> other, ref Rng rng);
 }
 
 public static class Brain
 {
-    public static IBrain Create(SpeciesRecipe species) => species.Brain switch
+    public static IBrain ForPrey(Recipe recipe) => Create(recipe.Prey, Senses.ForPrey(recipe));
+
+    public static IBrain ForPredators(Recipe recipe) => Create(recipe.Predator, Senses.ForPredators(recipe));
+
+    private static IBrain Create(SpeciesRecipe species, int senses) => species.Brain switch
     {
-        BrainKind.Neural => new NeuralBrain(species.HiddenNeurons, Senses.CountFor(species), species.Symmetric),
-        BrainKind.Rules => new RuleBrain(motionSenses: Senses.CountFor(species) > Senses.BasicCount),
+        BrainKind.Neural => new NeuralBrain(species.HiddenNeurons, senses, species.Symmetric, species.Learns),
+        BrainKind.Rules => new RuleBrain(motionSenses: senses > Senses.BasicCount),
         _ => throw new ArgumentOutOfRangeException(nameof(species)),
     };
 

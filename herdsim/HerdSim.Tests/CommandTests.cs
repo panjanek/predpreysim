@@ -58,7 +58,7 @@ public class CommandTests
     public void Frames_show_hungry_prey_darker(int preyLasts, bool darker)
     {
         var recipe = Make.Recipe(("hunger.preyLasts", preyLasts), ("hunger.preyMeal", 100000), ("prey.count", 20), ("predator.count", 0));
-        var genomes = new Genomes([new float[HerdSim.Brains.Brain.Create(recipe.Prey).GenomeSize]], []);
+        var genomes = new Genomes([new float[HerdSim.Brains.Brain.ForPrey(recipe).GenomeSize]], []);
         string folder = Make.TemporaryFolder();
         FrameRenderer.Render(recipe, genomes, folder, steps: 31, every: 30, size: 400, world: 1);
         double Darkness(string frame)
@@ -102,6 +102,35 @@ public class CommandTests
         Command.Report([results]);
         Assert.That(RunFolder.Find(results).Select(r => (r.LoadSummary().Name, r.LoadSummary().Seed)),
             Is.EqualTo(new[] { ("calm", 1), ("calm", 2), ("wild", 1), ("wild", 2) }));
+    }
+
+    [Test]
+    public void A_world_with_rocks_and_poison_can_be_reported_and_drawn()
+    {
+        var (folder, recipe) = Prepare();
+        string results = Path.Combine(folder, "out"), run = Path.Combine(results, "seed-1");
+        Command.Run([recipe, "--seeds", "1-2", "--out", results, "--set", "hiding.mode=none", "--set", "signals.enabled=false", "--set", "rocks.count=8", "--set", "food.items=60",
+            "--set", "food.eatRadius=6", "--set", "food.poison=1", "--set", "food.swaps=1", "--set", "prey.brain=neural", "--set", "prey.learns=true"]);
+        var summary = new RunFolder(run).LoadSummary();
+        Assert.That(new[] { summary.Learning, summary.TakingCover }, Has.None.Null);
+        Assert.That(summary.GoodFoodByAge!.Values, Has.Exactly(2).Items.And.All.Length.EqualTo(HerdSim.Simulation.Tally.LifeParts));
+
+        var before = Console.Out;
+        var text = new StringWriter();
+        Console.SetOut(text);
+        try
+        {
+            Command.Report([run]);
+            Command.Report([results]);
+        }
+        finally { Console.SetOut(before); }
+        Assert.That(text.ToString(), Does.Contain("Learning: ").And.Contain("Taking cover: ").And.Contain("preyNaive").And.Contain("goodFood").And.Contain("besideRock"));
+
+        Command.Render([run, "--steps", "2", "--size", "400"]);
+        using var image = SKBitmap.Decode(Directory.GetFiles(Path.Combine(run, "frames"))[0]);
+        var stone = SKColor.Parse("#b8b4ac");
+        double share = image.Pixels.Count(p => p == stone) / (400.0 * 400);
+        Assert.That(share, Is.EqualTo(8 * Math.PI * 400 / 160_000).Within(0.01), "all of every rock, also where it reaches over the edge");
     }
 
     [Test]

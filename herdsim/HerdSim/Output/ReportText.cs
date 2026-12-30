@@ -12,6 +12,7 @@ public static class ReportText
     private static readonly (string Name, Func<Summary, bool?> Of)[] SpecialVerdicts =
     [
         ("alarm calls", s => s.AlarmCalls), ("escape together", s => s.EscapeTogether), ("stalking", s => s.Stalking), ("pack hunting", s => s.PackHunting),
+        ("learning", s => s.Learning), ("taking cover", s => s.TakingCover),
     ];
 
     public static void OneRun(RunFolder folder, string[]? columns)
@@ -31,11 +32,17 @@ public static class ReportText
         Print(table);
 
         var summary = folder.LoadSummary();
-        var senses = summary.Assays.Where(x => !IsPack(x.Key)).ToList();
+        var senses = summary.Assays.Where(x => !IsPack(x.Key) && x.Value.Ratio is not null).ToList();
         if (senses.Count > 0)
         {
             Console.WriteLine("\nPrey death rate when one thing changes (1 = no effect, below 1 predators catch less, 95% interval):");
             Print([["assay", "ratio", "low", "high"], .. senses.Select(x => new[] { x.Key, $"{x.Value.Ratio:F2}", $"{x.Value.Low:F2}", $"{x.Value.High:F2}" })]);
+        }
+        var scores = summary.Assays.Where(x => IsAboutPrey(x.Key) && x.Value.ScoreChange is not null).ToList();
+        if (scores.Count > 0)
+        {
+            Console.WriteLine($"\nChange of the prey's score{(summary.End.TryGetValue("preyScore", out double now) ? $", now {now:F1}," : "")} when one thing changes for them (below 0 they are worse off, 95% interval):");
+            Print([["assay", "change", "low", "high"], .. scores.Select(x => new[] { x.Key, Signed(x.Value.ScoreChange!.Value), Signed(x.Value.ScoreLow!.Value), Signed(x.Value.ScoreHigh!.Value) })]);
         }
         var packs = summary.Assays.Where(x => IsPack(x.Key)).ToList();
         if (packs.Count > 0)
@@ -53,6 +60,11 @@ public static class ReportText
             Console.WriteLine($"Stalking: {(stalking ? "yes" : "no")}. Predators approached at {summary.End["huntPaceMiddle"]:P0} of their top speed in the outer half of the prey's sight, {summary.End["huntPaceClose"]:P0} closer by.");
         if (summary.PackHunting is { } pack)
             Console.WriteLine($"Pack hunting: {(pack ? "yes" : "no")}. Around a predator, other predators are {summary.End["predatorDensity"]:F1} times as dense as with random placement.");
+        if (summary.Learning is { } learning)
+            Console.WriteLine($"Learning: {(learning ? "yes" : "no")}. {summary.End["goodFood"]:P0} of what prey ate was good; without telling the kinds apart it would be half."
+                + (summary.GoodFoodByAge is { } ages && ages.TryGetValue(Evolution.Assays.Unchanged, out var shares) ? $" In each twentieth of their lives: {string.Join(' ', shares.Select(s => $"{100 * s:F0}"))} %." : ""));
+        if (summary.TakingCover is { } cover)
+            Console.WriteLine($"Taking cover: {(cover ? "yes" : "no")}. Prey were beside a rock {summary.End["besideRock"]:F1} times as often as at random, and then on the side away from a nearby predator {summary.End["farSide"]:F2} times as often.");
         PrintGenes("Prey", summary.PreyGenes);
         PrintGenes("Predator", summary.PredatorGenes);
         string chart = Path.Combine(folder.Location, "report.png");
@@ -77,12 +89,16 @@ public static class ReportText
         Print(table);
 
         CompareAssays(groups, "\nPrey death rate when one thing changes, per seed (1 = no effect, below 1 predators catch less, * = 95% interval excludes 1):",
-            name => !IsPack(name), x => $"{x.Ratio:F2}{(x.Low > 1 || x.High < 1 ? "*" : "")}");
+            name => !IsPack(name), x => x.Ratio is null ? "-" : $"{x.Ratio:F2}{(x.Low > 1 || x.High < 1 ? "*" : "")}");
+        CompareAssays(groups, "\nChange of the prey's score when one thing changes for them, per seed (below 0 they are worse off, * = 95% interval excludes 0):",
+            IsAboutPrey, x => x.ScoreChange is not { } change ? "-" : $"{Signed(change)}{(x.ScoreLow > 0 || x.ScoreHigh < 0 ? "*" : "")}");
         CompareAssays(groups, "\nKills per predator by pack size, per seed (rising = hunting together pays):", IsPack, x => $"{x.KillsPerPredator:F2}");
         string chart = Path.Combine(root, "comparison.png");
         Charts.PerSeed(Path.GetFileName(Path.GetFullPath(root)), [.. groups.Select(g => (g.Key, g.Select(r => r.Summary.End).ToList()))], show, chart);
         Console.WriteLine($"\nChart: {chart}");
     }
+
+    private static bool IsAboutPrey(string assay) => assay.StartsWith("prey");
 
     private static bool IsPack(string assay) => assay.StartsWith(Evolution.Assays.PackPrefix);
 
@@ -98,11 +114,11 @@ public static class ReportText
 
     public static void Assays(IEnumerable<AssayResult> results) => Print(
     [
-        ["assay", "death rate vs unchanged", "low", "high", "kills/predator", "preyDensity", "encirclement"],
+        ["assay", "death rate vs unchanged", "low", "high", "prey score vs unchanged", "low", "high", "kills/predator", "preyDensity", "encirclement"],
         .. results.Select(r =>
         {
             string Value(string column) => $"{Simulation.Tally.Columns.First(c => c.Name == column).Value(r.Total):F2}";
-            return new[] { r.Name, $"{r.HazardRatio:F2}", $"{r.Low:F2}", $"{r.High:F2}", Value("killsPerPredator"), Value("preyDensity"), Value("encirclement") };
+            return new[] { r.Name, $"{r.HazardRatio:F2}", $"{r.Low:F2}", $"{r.High:F2}", Signed(r.ScoreChange), Signed(r.ScoreLow), Signed(r.ScoreHigh), Value("killsPerPredator"), Value("preyDensity"), Value("encirclement") };
         }),
     ]);
 
@@ -162,6 +178,8 @@ public static class ReportText
                 .. recipe.Signals is { Enabled: true, Voluntary: true } ? new[] { "callThreatened", "callCalm" } : [],
                 .. recipe.Prey.SeesNeighbourMotion ? new[] { "paceWarned", "paceUnaware" } : [],
                 .. recipe.Vigilance.StillVisibility < 1 ? new[] { "huntPaceMiddle", "huntPaceClose" } : [],
+                .. recipe.Food.Poison > 0 ? new[] { "preyScore", "eaten", "goodFood" } : [],
+                .. recipe.Rocks.Count > 0 ? new[] { "besideRock", "farSide" } : [],
                 .. recipe.Hiding.Mode != HidingMode.None ? new[] { "hidingThreatened", "hidingCalm" } : [],
                 .. recipe.Hunger.PreyLasts > 0 ? new[] { "preyAlive", "starved" } : [],
                 .. recipe.Evolution.Mode == EvolutionMode.Continuous ? new[] { "preyAlive", "predatorsAlive", "newcomers" } : []];

@@ -20,6 +20,15 @@ public readonly record struct Handicap
     public bool PredatorsBlindToTargetMotion { get; init; }
     /// <summary>Prey notice slow predators as early as fast ones.</summary>
     public bool AlwaysNoticed { get; init; }
+    /// <summary>Memory is wiped at every step.</summary>
+    public bool PreyForget { get; init; }
+    public bool PredatorsForget { get; init; }
+    /// <summary>Prey live every step as if it were their first: they neither remember nor learn nor still taste their last bite.</summary>
+    public bool PreyNaive { get; init; }
+    public bool PreyBlindToRocks { get; init; }
+    public bool PredatorsBlindToRocks { get; init; }
+    /// <summary>Everybody can see through rocks, but still not walk through them.</summary>
+    public bool GlassRocks { get; init; }
     /// <summary>What hungry prey feel instead of how full they are, from 0 (starved) to 1. They still get hungry.</summary>
     public float? PreyFeel { get; init; }
 }
@@ -110,6 +119,12 @@ public sealed partial class Arena
         Slots = PredatorStart + predatorSlots;
         int padded = PredatorStart + RoundUp(predatorSlots);
 
+        Rocks = ScatterRocks();
+        (_rockX, _rockY) = (Filled(RoundUp(Rocks.Count), float.NaN), Filled(RoundUp(Rocks.Count), float.NaN));
+        for (int k = 0; k < Rocks.Count; k++)
+            (_rockX[k], _rockY[k]) = Rocks[k];
+        _firstKindStartsGood = new Rng(Rng.Seed((long)seed, 4711)).Chance(0.5f);
+
         X = Filled(padded, float.NaN);
         Y = Filled(padded, float.NaN);
         (Heading, Fitness, Energy) = (new float[padded], new float[padded], new float[padded]);
@@ -121,6 +136,8 @@ public sealed partial class Arena
         (_nextLoudness, _nextHidden, _involuntary) = (new float[padded], new bool[padded], new bool[padded]);
         (_still, _seesPredator) = (new int[padded], new bool[padded]);
         (Pace, Stamina, Health, Fed) = (new float[padded], new float[padded], new float[padded], new float[padded]);
+        (_taste, _otherTaste, _reward) = (new float[padded], new float[padded], new float[padded]);
+        _experience = new float[padded][];
         ItemX = Filled(RoundUp(recipe.Food.Items), float.NaN);
         ItemY = Filled(RoundUp(recipe.Food.Items), float.NaN);
         _foundCapacity = Math.Max(padded, ItemX.Length) + 8;
@@ -192,13 +209,16 @@ public sealed partial class Arena
     {
         Alive[slot] = true;
         Genomes[slot] = genome;
-        (X[slot], Y[slot], Heading[slot]) = (x, y, _rng.Range(-MathF.PI, MathF.PI));
+        (X[slot], Y[slot]) = OutOfRock(x, y);
+        Heading[slot] = _rng.Range(-MathF.PI, MathF.PI);
         (Fitness[slot], Energy[slot], Age[slot], Busy[slot], _still[slot]) = (0, energy, 0, 0, 0);
         (Hidden[slot], Loudness[slot]) = (false, 0);
         (Pace[slot], Stamina[slot], Health[slot], Fed[slot]) = (0, 1, 1, 1);
         _involuntary[slot] = _recipe.Signals.InvoluntaryShare >= 1 || _rng.Chance(_recipe.Signals.InvoluntaryShare);
         // Different starting moods let clones take different roles.
         (_fastMemory[slot], _slowMemory[slot]) = (_rng.Range(-1, 1), _rng.Range(-1, 1));
+        (_taste[slot], _otherTaste[slot], _reward[slot]) = (0, 0, 0);
+        _experience[slot] = new float[genome is null ? 0 : (IsPrey(slot) ? _cast.PreyBrain : _cast.PredatorBrain).ExperienceSize];
         if (IsPrey(slot)) PreyAlive++; else PredatorsAlive++;
     }
 
@@ -213,6 +233,7 @@ public sealed partial class Arena
     private void Gain(int slot, float amount)
     {
         Fitness[slot] += amount;
+        if (IsPrey(slot)) Tally[Count.PreyScore] += amount;
         Energy[slot] += amount;
     }
 
@@ -242,9 +263,13 @@ public sealed partial class Arena
             bool prey = IsPrey(i);
             senses.Clear();
             var view = prey ? SensePrey(i, senses, found, heard, pace) : SensePredator(i, senses, found);
-            senses[Senses.Memory] = _fastMemory[i];
-            senses[Senses.Memory + 1] = _slowMemory[i];
+            if (!(prey ? _handicap.PreyForget || _handicap.PreyNaive : _handicap.PredatorsForget))
+                (senses[Senses.Memory], senses[Senses.Memory + 1]) = (_fastMemory[i], _slowMemory[i]);
             senses[Senses.Bias] = 1;
+            if (prey && HasPoison && !_handicap.PreyNaive)
+                SenseTaste(i, senses);
+            if (Rocks.Count > 0 && !(prey ? _handicap.PreyBlindToRocks : _handicap.PredatorsBlindToRocks))
+                SeeRocks(i, senses);
             if (_continuous)
                 senses[Senses.Energy] = Energy[i] / _recipe.Ecology.BirthEnergy;
             else if (prey && _recipe.Hunger.PreyLasts > 0)
@@ -255,7 +280,7 @@ public sealed partial class Arena
                 senses[Senses.Stamina] = Stamina[i];
             if (Genomes[i] is { } genome)
             {
-                (prey ? _cast.PreyBrain : _cast.PredatorBrain).Think(genome, senses, actions);
+                Think(i, prey, genome, senses, actions);
                 _fastMemory[i] += FastMemoryRate * (actions[Actions.FastMemory] - _fastMemory[i]);
                 _slowMemory[i] += SlowMemoryRate * (actions[Actions.SlowMemory] - _slowMemory[i]);
             }
@@ -391,6 +416,8 @@ public sealed partial class Arena
         for (int i = 0; i < genomes.Length; i++)
         {
             var (x, y) = radius > 0 ? PlaceNear(homeX, homeY, radius) : (RandomPlace(), RandomPlace());
+            for (int tries = 0; tries < Tries && IsInRock(x, y); tries++)
+                (x, y) = radius > 0 ? PlaceNear(homeX, homeY, radius) : (RandomPlace(), RandomPlace());
             Enter(first + i, genomes[i], x, y, _recipe.Ecology.StartEnergy);
         }
     }
@@ -402,7 +429,7 @@ public sealed partial class Arena
         return (Fit(x + distance * cos), Fit(y + distance * sin));
     }
 
-    private void Place(int i, float x, float y) => (X[i], Y[i]) = (Fit(x), Fit(y));
+    private void Place(int i, float x, float y) => (X[i], Y[i]) = OutOfRock(Fit(x), Fit(y));
 
     private float Fit(float v)
     {

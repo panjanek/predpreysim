@@ -54,6 +54,7 @@ public sealed partial class Arena
     private void Measure()
     {
         MeasurePrey();
+        if (Rocks.Count > 0) MeasureCover();
         if (PredatorsAlive < 2) return;
         double neighbours = 0;
         Span<int> found = stackalloc int[_foundCapacity];

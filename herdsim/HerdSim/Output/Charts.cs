@@ -9,7 +9,7 @@ public static class Charts
     private const int PanelWidth = 400, PanelHeight = 230, Gap = 28, Side = 24, Header = 52;
 
     /// <summary>Metrics where random behaviour gives exactly 1; the charts mark that line.</summary>
-    private static readonly HashSet<string> RelativeToRandom = ["preyDensity", "preySpacing", "predatorDensity"];
+    private static readonly HashSet<string> RelativeToRandom = ["preyDensity", "preySpacing", "predatorDensity", "besideRock", "farSide"];
 
     public static void OverTime(string title, Dictionary<string, double[]> metrics, string[] columns, string path)
     {

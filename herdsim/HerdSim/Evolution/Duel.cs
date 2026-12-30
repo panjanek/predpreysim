@@ -32,7 +32,7 @@ public sealed record Duel(IReadOnlyList<string> Generations, Tally[,] Totals, do
         {
             var (recipe, saved) = runs[pair.Run];
             var genomes = new Genomes(saved[pair.Prey].Genomes.Prey, saved[pair.Predators].Genomes.Predators);
-            var evaluation = Evaluation.Run(recipe, Brain.Create(recipe.Prey), Brain.Create(recipe.Predator),
+            var evaluation = Evaluation.Run(recipe, Brain.ForPrey(recipe), Brain.ForPredators(recipe),
                 genomes, worlds, Rng.Seed(recipe.Seed, 888_888), alone);
             duels[pair.Run].Totals[pair.Predators, pair.Prey] = evaluation.Total();
             duels[pair.Run].PreyScores[pair.Predators, pair.Prey] = recipe.Evolution.Mode == EvolutionMode.Continuous ? double.NaN

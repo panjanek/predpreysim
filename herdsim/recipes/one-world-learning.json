@@ -1,0 +1,8 @@
+{
+  "extends": "one-world-long-lives.json",
+  "name": "one-world-learning",
+  "description": "The combined world with rocks to hide behind, and two kinds of food of which one is poisonous, drawn anew for every life",
+  "rocks": { "count": 20 },
+  "food": { "pastureIncome": 0, "items": 96, "eatRadius": 4, "poison": 1 },
+  "prey": { "learns": true }
+}

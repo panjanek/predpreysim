@@ -10,12 +10,17 @@ public enum Count
     Threatened, SignalsThreatened, CallsThreatened, HidingThreatened, Calm, SignalsCalm, CallsCalm, HidingCalm,
     PaceThreatened, PaceWarned, Warned, PaceUnaware, Unaware,
     HuntPaceFar, HuntFar, HuntPaceMiddle, HuntMiddle, HuntPaceClose, HuntClose,
+    PreyScore, GoodEaten, PoisonEaten, BesideRock, BesideRockChance, FarSide, FarSideChance,
 }
 
 /// <summary>Running totals from one or many worlds. Columns turn them into averages.</summary>
 public sealed class Tally
 {
+    /// <summary>Lives are cut into this many equal parts to show how prey get better at choosing food.</summary>
+    public const int LifeParts = 20;
+
     private readonly double[] _values = new double[Enum.GetValues<Count>().Length];
+    private readonly int[] _good = new int[LifeParts], _poison = new int[LifeParts];
 
     public double this[Count count]
     {
@@ -27,7 +32,18 @@ public sealed class Tally
     {
         for (int i = 0; i < _values.Length; i++)
             _values[i] += other._values[i];
+        for (int part = 0; part < LifeParts; part++)
+        {
+            _good[part] += other._good[part];
+            _poison[part] += other._poison[part];
+        }
     }
+
+    /// <param name="lived">Share of the life that has passed.</param>
+    public void CountMeal(float lived, bool good) => (good ? _good : _poison)[Math.Clamp((int)(lived * LifeParts), 0, LifeParts - 1)]++;
+
+    /// <summary>Good and poisonous items eaten in one part of life.</summary>
+    public (int Good, int Poison) Meals(int part) => (_good[part], _poison[part]);
 
     public double Ratio(Count part, Count whole) => this[whole] > 0 ? this[part] / this[whole] : 0;
 
@@ -44,7 +60,12 @@ public sealed class Tally
         new("killedShare", "kills divided by the prey at the start", t => t.Ratio(Count.Kills, Count.PreyAtStart)),
         new("killsPerPredator", "kills per predator and episode", t => t.Ratio(Count.Kills, Count.PredatorsAtStart)),
         new("attacksPerKill", "attacks needed for one kill", t => t.Ratio(Count.Attacks, Count.Kills)),
-        new("preyIncome", "food energy per prey", t => t.Ratio(Count.PreyIncome, Count.PreyAtStart)),
+        new("preyIncome", "food energy per prey, minus what poison cost", t => t.Ratio(Count.PreyIncome, Count.PreyAtStart)),
+        new("preyScore", "what prey are selected for: food energy minus the cost of moving and calling, per prey", t => t.Ratio(Count.PreyScore, Count.PreyAtStart)),
+        new("eaten", "food items eaten per prey, where some are poisonous", t => (t[Count.GoodEaten] + t[Count.PoisonEaten]) / Math.Max(1, t[Count.PreyAtStart])),
+        new("goodFood", "share of those that were good (0.5 = prey cannot tell)", t => t[Count.GoodEaten] / Math.Max(1, t[Count.GoodEaten] + t[Count.PoisonEaten])),
+        new("besideRock", "prey within 8 units of a rock, relative to random placement (1 = random)", t => t.Ratio(Count.BesideRock, Count.BesideRockChance)),
+        new("farSide", "how often that rock stands between them and a predator within 80 units of it, relative to a random side (1 = random)", t => t.Ratio(Count.FarSide, Count.FarSideChance)),
         new("predatorDensity", "predators within 60 units of a predator, relative to random placement", t => t.Ratio(Count.PredatorDensity, Count.PredatorSamples)),
         new("sharedHunts", "share of kills with a second predator nearby", t => t.Ratio(Count.SharedHunts, Count.Kills)),
         new("encirclement", "angular spread of predators around a kill (0 = same side, 1 = all around)", t => t.Ratio(Count.Encirclement, Count.EncirclementSamples)),

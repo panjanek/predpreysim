@@ -13,7 +13,7 @@ public static class FrameRenderer
     private const int KillMarkSteps = 20;
 
     private sealed record Creature(float X, float Y, float Heading, bool Prey, bool Hidden, float Loudness, float Fed);
-    private sealed record Frame(int Step, string Alive, List<Creature> Creatures, List<(float X, float Y)> Items, List<(float X, float Y)> Kills);
+    private sealed record Frame(int Step, string Alive, List<Creature> Creatures, List<(float X, float Y, bool Good)> Items, List<(float X, float Y)> Kills);
 
     public static int Render(Recipe recipe, Genomes genomes, string folder, int steps, int every, int size, int world)
     {
@@ -21,7 +21,7 @@ public static class FrameRenderer
         Directory.CreateDirectory(folder);
         foreach (string old in Directory.EnumerateFiles(folder, "frame-?????.png").ToList())
             File.Delete(old); // a shorter replay must not leave old frames at the end
-        Parallel.For(0, frames.Count, i => Draw(recipe, arena.Refuges, frames[i], size, Path.Combine(folder, $"frame-{i:D5}.png")));
+        Parallel.For(0, frames.Count, i => Draw(recipe, arena, frames[i], size, Path.Combine(folder, $"frame-{i:D5}.png")));
         return frames.Count;
     }
 
@@ -34,7 +34,7 @@ public static class FrameRenderer
             var seats = Breeding.Compose(1, evolving, pool.Length, species.Grouping, species.FamilySize, ref rng)[0];
             return [.. Enumerable.Repeat<float[]?>(null, species.Scripted), .. seats.Select(s => pool[s])];
         }
-        var cast = new Cast(Brain.Create(recipe.Prey), Brain.Create(recipe.Predator), Cast(recipe.Prey, genomes.Prey), Cast(recipe.Predator, genomes.Predators));
+        var cast = new Cast(Brain.ForPrey(recipe), Brain.ForPredators(recipe), Cast(recipe.Prey, genomes.Prey), Cast(recipe.Predator, genomes.Predators));
         bool continuous = recipe.Evolution.Mode == EvolutionMode.Continuous;
         var arena = new Arena(recipe, cast, Rng.Seed(recipe.Seed, world, 556), continuous: continuous);
 
@@ -46,7 +46,7 @@ public static class FrameRenderer
                 frames.Add(new Frame(t, Alive(recipe, arena, kills.Count),
                     [.. Enumerable.Range(0, arena.Slots).Where(i => arena.Alive[i])
                         .Select(i => new Creature(arena.X[i], arena.Y[i], arena.Heading[i], i < arena.PredatorStart, arena.Hidden[i], arena.Loudness[i], arena.Fed[i]))],
-                    [.. Enumerable.Range(0, recipe.Food.Items).Select(i => (arena.ItemX[i], arena.ItemY[i]))],
+                    [.. Enumerable.Range(0, recipe.Food.Items).Select(i => (arena.ItemX[i], arena.ItemY[i], arena.IsGood(i)))],
                     [.. kills.Where(k => t - k.Step < KillMarkSteps).Select(k => (k.X, k.Y))]));
             arena.Step();
             kills.AddRange(arena.LatestKills.Select(k => (t, k.X, k.Y)));
@@ -60,7 +60,7 @@ public static class FrameRenderer
     /// <summary>The hungrier a prey, the darker, so that those about to starve stand out.</summary>
     private static SKColor PreyColor(Recipe recipe, float fed) => recipe.Hunger.PreyLasts > 0 ? Drawing.Shade(1 - 0.65f * fed) : Drawing.Blue;
 
-    private static void Draw(Recipe recipe, (float X, float Y)[] refuges, Frame frame, int size, string path)
+    private static void Draw(Recipe recipe, Arena arena, Frame frame, int size, string path)
     {
         float scale = size / recipe.World.Size;
         // Video encoders need even dimensions.
@@ -76,11 +76,11 @@ public static class FrameRenderer
         canvas.Save();
         canvas.ClipRect(area);
         using (var ground = Drawing.Fill(Drawing.Wash))
-            foreach (var (x, y) in refuges)
+            foreach (var (x, y) in arena.Refuges)
                 canvas.DrawCircle(At(x, y), recipe.Hiding.RefugeRadius * scale, ground);
-        using (var food = Drawing.Fill(Drawing.Aqua))
-            foreach (var (x, y) in frame.Items)
-                canvas.DrawCircle(At(x, y), 2.2f, food);
+        DrawRocks(canvas, recipe, arena, At, scale);
+        foreach (var (x, y, good) in frame.Items)
+            Food(canvas, At(x, y), 2.2f, good);
         using (var mark = Drawing.Stroke(Drawing.Ink, 1.5f))
             foreach (var (x, y) in frame.Kills)
             {
@@ -100,6 +100,24 @@ public static class FrameRenderer
             canvas.DrawRect(area, border);
         Legend(canvas, recipe, Top + size + 24);
         Drawing.Save(bitmap, path);
+    }
+
+    /// <summary>A rock that reaches over the edge of a wrapping world is drawn on both sides.</summary>
+    private static void DrawRocks(SKCanvas canvas, Recipe recipe, Arena arena, Func<float, float, SKPoint> at, float scale)
+    {
+        float size = recipe.World.Size;
+        float[] copies = recipe.World.Edges == Edges.Wrap ? [-size, 0, size] : [0];
+        using var rock = Drawing.Fill(Drawing.Stone);
+        foreach (var (x, y) in arena.Rocks)
+            foreach (float right in copies)
+                foreach (float up in copies)
+                    canvas.DrawCircle(at(x + right, y + up), recipe.Rocks.Radius * scale, rock);
+    }
+
+    private static void Food(SKCanvas canvas, SKPoint at, float radius, bool good)
+    {
+        using var paint = good ? Drawing.Fill(Drawing.Aqua) : Drawing.Stroke(Drawing.Ink, 1);
+        canvas.DrawCircle(at, radius, paint);
     }
 
     private static void Arrow(SKCanvas canvas, SKPoint at, float heading, float size, SKColor color, bool hollow)
@@ -139,10 +157,14 @@ public static class FrameRenderer
                 canvas.DrawCircle(p, 7, ring);
             });
         if (recipe.Food.Items > 0)
-            Entry("food", p =>
+            Entry("food", p => Food(canvas, p, 3, good: true));
+        if (recipe.Food.Poison > 0)
+            Entry("poison", p => Food(canvas, p, 3, good: false));
+        if (recipe.Rocks.Count > 0)
+            Entry("rock", p =>
             {
-                using var food = Drawing.Fill(Drawing.Aqua);
-                canvas.DrawCircle(p, 3, food);
+                using var rock = Drawing.Fill(Drawing.Stone);
+                canvas.DrawCircle(p, 6, rock);
             });
         Entry("kill", p =>
         {

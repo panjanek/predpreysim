@@ -48,6 +48,55 @@ public class EvolutionTests
             [.. assays.Select(a => new AssayResult(a.Name, new Tally { [Count.Kills] = a.Kills, [Count.PredatorsAtStart] = 1 }, (a.Low + a.High) / 2, a.Low, a.High))], 0);
     }
 
+    private static AssayResult Costs(string assay, double high) => new(assay, new Tally(), double.NaN, double.NaN, double.NaN, high - 0.1, high - 0.2, high);
+
+    [TestCase(0.9, -0.5, true)]
+    [TestCase(0.6, -0.5, false)] // hardly better than eating everything
+    [TestCase(0.9, 0.1, false)] // not proven to need what they learned
+    public void Prey_learn_only_if_they_choose_well_and_need_their_experience(double good, double naiveHigh, bool learning)
+    {
+        Summary With(double poison)
+        {
+            var metrics = Tally.Columns.ToDictionary(c => c.Name, _ => new[] { 1.0 });
+            (metrics["generation"], metrics["goodFood"]) = ([0], [good]);
+            return Summary.Create(Make.Recipe(("food.items", 2), ("food.poison", poison)), metrics, new Genomes([], []), [Costs(Assays.PreyNaive, naiveHigh)], 0);
+        }
+        Assert.That(With(1).Learning, Is.EqualTo(learning));
+        Assert.That(With(1).Assays[Assays.PreyNaive].Ratio, Is.Null, "nobody died, but the score still counts");
+        Assert.That(With(0).Learning, Is.Null, "nothing to learn");
+    }
+
+    [TestCase(3, 1.2, -0.5, true)]
+    [TestCase(1.5, 1.2, -0.5, false)] // do not seek rocks
+    [TestCase(3, 1.05, -0.5, false)] // do not care which side they are on
+    [TestCase(3, 1.2, 0.1, false)] // not proven to need rocks
+    public void Prey_take_cover_only_if_they_seek_the_far_side_of_rocks_and_need_it(double beside, double farSide, double blindHigh, bool cover)
+    {
+        Summary With(params (string, System.Text.Json.Nodes.JsonNode?)[] settings)
+        {
+            var metrics = Tally.Columns.ToDictionary(c => c.Name, _ => new[] { 1.0 });
+            (metrics["generation"], metrics["besideRock"], metrics["farSide"]) = ([0], [beside], [farSide]);
+            return Summary.Create(Make.Recipe(settings), metrics, new Genomes([], []), [Costs(Assays.PreyBlindToRocks, blindHigh)], 0);
+        }
+        Assert.That(With(("rocks.count", 5)).TakingCover, Is.EqualTo(cover));
+        Assert.That(With().TakingCover, Is.Null, "no rocks");
+        Assert.That(With(("rocks.count", 5), ("predator.count", 0), ("predator.population", 0)).TakingCover, Is.Null, "nothing to hide from");
+    }
+
+    [Test]
+    public void Assays_test_memory_learning_and_rocks_where_there_are_any()
+    {
+        string[] Names(params (string, System.Text.Json.Nodes.JsonNode?)[] settings)
+        {
+            var recipe = Small([("evolution.generations", 1), .. settings]);
+            return [.. Assays.Run(recipe, Experiment.Run(recipe, new Log(), Make.Threads), 2, Make.Threads).Select(r => r.Name)];
+        }
+        string[] special = [Assays.PreyForget, Assays.PreyNaive, Assays.PredatorsForget, Assays.PreyBlindToRocks, Assays.PredatorsBlindToRocks, Assays.GlassRocks];
+        Assert.That(Names(("rocks.count", 5), ("food.items", 40), ("food.poison", 1), ("prey.learns", true)).Intersect(special), Is.EqualTo(special));
+        Assert.That(Names(("prey.brain", "rules"), ("predator.scripted", 3)).Intersect(special), Is.Empty);
+        Assert.That(Names().Intersect(special), Is.EqualTo(new[] { Assays.PreyForget, Assays.PredatorsForget }));
+    }
+
     [TestCase(0.2, 0.05, 1.1, true)]
     [TestCase(0.06, 0.05, 1.1, false)] // warned prey are as calm as others
     [TestCase(0.2, 0.05, 0.9, false)] // not proven to need their neighbours' movement
@@ -204,7 +253,7 @@ public class EvolutionTests
         Genomes old = Experiment.Run(recipe, new Log(), Make.Threads), young = Experiment.Run(RecipeLoader.With(recipe, [new("seed", 9)]), new Log(), Make.Threads);
         var duel = Duel.Run([new Lineage(recipe, [("0", old), ("final", young)])], 6, Make.Threads).Single();
 
-        IBrain prey = Brain.Create(recipe.Prey), predator = Brain.Create(recipe.Predator);
+        IBrain prey = Brain.ForPrey(recipe), predator = Brain.ForPredators(recipe);
         var expected = Evaluation.Run(recipe, prey, predator, new Genomes(old.Prey, young.Predators), 6, Rng.Seed(recipe.Seed, 888_888), Make.Threads);
         foreach (var count in Enum.GetValues<Count>())
             Assert.That(duel.Totals[1, 0][count], Is.EqualTo(expected.Total()[count]), $"{count} of young predators against old prey");

@@ -27,6 +27,18 @@ public static class Verdicts
     /// </summary>
     public const double CreepingShare = 0.5, SittingPace = 0.05;
 
+    /// <summary>
+    /// Prey learn when at least this share of what they eat is good, although each life starts without knowing which kind that is, and
+    /// they are worse off when they neither remember nor learn.
+    /// </summary>
+    public const double GoodChoice = 0.65;
+
+    /// <summary>
+    /// Prey take cover when they are beside rocks this many times as often as at random, have the rock between themselves and a
+    /// predator this many times as often as on a random side of it, and are worse off when they cannot see rocks.
+    /// </summary>
+    public const double RockAttraction = 2, FarSideContrast = 1.1;
+
     public static bool? AlarmCalls(Recipe final, Dictionary<string, double> end, Dictionary<string, Summary.Outcome> assays)
     {
         var signals = final.Signals;
@@ -62,6 +74,21 @@ public static class Verdicts
         double PerHead(int size) => assays.TryGetValue(Assays.PackPrefix + size, out var outcome) ? outcome.KillsPerPredator : 0;
         return FewerDie(assays, Assays.PredatorsBlind) && PerHead(pack) > PerHead(1);
     }
+
+    public static bool? Learning(Recipe final, Dictionary<string, double> end, Dictionary<string, Summary.Outcome> assays)
+    {
+        if (!Evolves(final.Prey) || final.Food.Poison <= 0) return null;
+        return end.GetValueOrDefault("goodFood") >= GoodChoice && AreWorseOff(assays, Assays.PreyNaive);
+    }
+
+    public static bool? TakingCover(Recipe final, Dictionary<string, double> end, Dictionary<string, Summary.Outcome> assays)
+    {
+        if (!Evolves(final.Prey) || final.Rocks.Count == 0 || final.Predator.Count == 0) return null;
+        return end.GetValueOrDefault("besideRock") >= RockAttraction && end.GetValueOrDefault("farSide") >= FarSideContrast
+            && AreWorseOff(assays, Assays.PreyBlindToRocks);
+    }
+
+    private static bool AreWorseOff(Dictionary<string, Summary.Outcome> assays, string assay) => assays.TryGetValue(assay, out var outcome) && outcome.ScoreHigh < 0;
 
     private static bool Evolves(SpeciesRecipe species) => species.Count > species.Scripted;
 

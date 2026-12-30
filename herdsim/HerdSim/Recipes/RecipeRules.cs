@@ -13,6 +13,15 @@ public static class RecipeRules
         Check(r.Prey.Count > 0, "prey.count must be positive.");
         Check(r.Food.PastureIncome > 0 || r.Food.Items > 0, "prey have nothing to eat: set food.pastureIncome or food.items.");
         Check(r.Food.GrazingPace is >= 0 and <= 1, "food.grazingPace must be between 0 and 1.");
+        Check(r.Food.Poison >= 0 && r.Food.Swaps >= 0, "food.poison and food.swaps cannot be negative.");
+        Check(r.Food.Poison == 0 || r.Food.Items >= 2 && r.Food.Items % 2 == 0, "food.poison needs an even number of food.items, half of each kind.");
+        Check(r.Food.Poison == 0 || !r.Scent.Enabled, "food.poison and scent cannot be combined: brains receive taste in place of scent.");
+        Check(r.Food.Poison == 0 || r.Prey.Brain == BrainKind.Neural, "food.poison needs neural prey; the rule brain cannot tell kinds of food apart.");
+        Check(r.Food.Poison == 0 || r.Evolution.Mode == EvolutionMode.Generational, "food.poison is for generational mode, where all prey start their lives together.");
+        Check(r.Food.Swaps == 0 || r.Food.Poison > 0, "food.swaps needs food.poison.");
+        Check(!r.Prey.Learns || r.Prey.Brain == BrainKind.Neural && r.Food.Poison > 0, "prey.learns needs a neural brain and food.poison; there is nothing else to learn from.");
+        Check(!r.Predator.Learns, "predator.learns is not supported.");
+        CheckRocks(r, problems);
         Check(r.Hunger.PreyLasts >= 0 && r.Hunger.PreyMeal > 0 && r.Hunger.Activity >= 0, "hunger.preyLasts and hunger.activity cannot be negative, hunger.preyMeal must be positive.");
         Check(r.Hunger.PreyLasts == 0 || r.Food.PastureIncome > 0, "hungry prey live on grass: set food.pastureIncome.");
         Check(r.Hunger.PreyLasts == 0 || r.Evolution.Mode == EvolutionMode.Generational, "hunger is for generational mode; in continuous mode ecology.preyUpkeep makes prey starve.");
@@ -57,6 +66,19 @@ public static class RecipeRules
             Check(r.Ecology.BirthEnergy > 0 && r.Ecology.StartEnergy > 0, "ecology.birthEnergy and ecology.startEnergy must be positive.");
         }
         return problems;
+    }
+
+    private static void CheckRocks(Recipe r, List<string> problems)
+    {
+        void Check(bool ok, string message) { if (!ok) problems.Add(message); }
+        Check(r.Rocks.Count >= 0, "rocks.count cannot be negative.");
+        if (r.Rocks.Count <= 0) return;
+        Check(r.Rocks.Radius > 0 && r.Rocks.Sight > 0, "rocks.radius and rocks.sight must be positive.");
+        Check(r.Hiding.Mode != HidingMode.Refuges, "rocks and hiding.refuges cannot be combined: creatures see them with the same eye.");
+        Check(r.World.Edges == Edges.Walls || r.Rocks.Radius + r.Rocks.Sight <= r.World.Size / 2, "in a wrapping world rocks.radius plus rocks.sight may not exceed half of world.size.");
+        // Randomly placed circles that keep their distance rarely fit beyond this share of the area.
+        float room = r.Rocks.Radius + Simulation.Arena.Gangway / 2;
+        Check(r.Rocks.Count * MathF.PI * room * room <= 0.4f * r.World.Size * r.World.Size, "there is no room for that many rocks: lower rocks.count or rocks.radius.");
     }
 
     private static void CheckSpecies(Recipe r, SpeciesRecipe s, string name, List<string> problems)

@@ -14,7 +14,7 @@ public sealed class Phases
         {
             var next = RecipeLoader.With(_phases[^1].Recipe, step.Set);
             if (Shape(next) != Shape(recipe))
-                throw new UserError($"schedule at generation {step.Generation} changes a setting that must stay fixed (brains, whether they get the motion senses, counts, populations, islands, mode, worlds or training).");
+                throw new UserError($"schedule at generation {step.Generation} changes a setting that must stay fixed (brains, whether they learn, get the motion senses or tell two kinds of food apart, counts, populations, islands, mode, worlds or training).");
             _phases.Add((step.Generation, next));
         }
     }
@@ -25,8 +25,8 @@ public sealed class Phases
     public Recipe Final => At(_phases[0].Recipe.Evolution.Generations - 1);
 
     private static string Shape(Recipe r) => string.Join("|",
-        r.Prey.Brain, r.Prey.HiddenNeurons, r.Prey.Symmetric, Senses.CountFor(r.Prey), r.Prey.Population, r.Prey.Count,
-        r.Predator.Brain, r.Predator.HiddenNeurons, r.Predator.Symmetric, Senses.CountFor(r.Predator), r.Predator.Population, r.Predator.Count,
+        r.Prey.Brain, r.Prey.HiddenNeurons, r.Prey.Symmetric, Senses.ForPrey(r), r.Prey.Learns, r.Prey.Population, r.Prey.Count,
+        r.Predator.Brain, r.Predator.HiddenNeurons, r.Predator.Symmetric, Senses.ForPredators(r), r.Predator.Learns, r.Predator.Population, r.Predator.Count,
         r.Evolution.Mode, r.Evolution.Islands, r.Evolution.Worlds, r.Evolution.Generations, r.Evolution.TrainingGenerations,
         r.Ecology.MaxPrey, r.Ecology.MaxPredators);
 }

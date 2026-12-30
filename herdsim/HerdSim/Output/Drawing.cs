@@ -7,7 +7,7 @@ internal static class Drawing
 {
     // Blue, orange and aqua stay distinguishable from each other with colour-vision deficiencies.
     public static readonly SKColor Blue = SKColor.Parse("#257de0"), Orange = SKColor.Parse("#f47230"), Aqua = SKColor.Parse("#00b894");
-    public static readonly SKColor Ink = SKColor.Parse("#191919"), Quiet = SKColor.Parse("#666666"), Line = SKColor.Parse("#e4e4e4"), Wash = SKColor.Parse("#f1f1f1");
+    public static readonly SKColor Ink = SKColor.Parse("#191919"), Quiet = SKColor.Parse("#666666"), Line = SKColor.Parse("#e4e4e4"), Wash = SKColor.Parse("#f1f1f1"), Stone = SKColor.Parse("#b8b4ac");
 
     private static readonly SKTypeface Regular = SKTypeface.FromFamilyName("Segoe UI") ?? SKTypeface.Default;
     private static readonly SKTypeface Bold = SKTypeface.FromFamilyName("Segoe UI", SKFontStyle.Bold) ?? SKTypeface.Default;

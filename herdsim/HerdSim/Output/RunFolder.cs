@@ -67,9 +67,9 @@ public sealed class RunFolder(string path)
     /// <summary>Assays of the final genomes go to assays.csv, those of a checkpoint to a file of their own.</summary>
     public void SaveAssays(IEnumerable<AssayResult> results, string genomes = FinalGenomes)
     {
-        var text = new StringBuilder("assay,hazardRatio,low,high,").AppendJoin(',', Tally.Columns.Select(c => c.Name)).AppendLine();
+        var text = new StringBuilder("assay,hazardRatio,low,high,scoreChange,scoreLow,scoreHigh,").AppendJoin(',', Tally.Columns.Select(c => c.Name)).AppendLine();
         foreach (var r in results)
-            text.Append(r.Name).Append(',').AppendJoin(',', new[] { r.HazardRatio, r.Low, r.High }.Select(Number)).Append(',')
+            text.Append(r.Name).Append(',').AppendJoin(',', new[] { r.HazardRatio, r.Low, r.High, r.ScoreChange, r.ScoreLow, r.ScoreHigh }.Select(Number)).Append(',')
                 .AppendJoin(',', Tally.Columns.Select(c => Number(c.Value(r.Total)))).AppendLine();
         File.WriteAllText(At(genomes == FinalGenomes ? AssaysFile : $"assays-{genomes}.csv"), text.ToString());
     }
@@ -134,7 +134,7 @@ public sealed class RunFolder(string path)
     public static void CheckFit(Recipe recipe, Genomes genomes)
     {
         bool Fits(float[][] group, IBrain brain) => group.All(g => g.Length == brain.GenomeSize);
-        if (!Fits(genomes.Prey, Brain.Create(recipe.Prey)) || !Fits(genomes.Predators, Brain.Create(recipe.Predator)))
+        if (!Fits(genomes.Prey, Brain.ForPrey(recipe)) || !Fits(genomes.Predators, Brain.ForPredators(recipe)))
             throw new UserError("The saved genomes do not match the brains in recipe.json.");
     }
 

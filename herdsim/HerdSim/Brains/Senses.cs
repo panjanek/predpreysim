@@ -13,7 +13,7 @@ public static class Senses
     public const int Neighbour = 8;
     /// <summary>Predators for prey. For predators: how crowded the prey are in that direction.</summary>
     public const int Threat = 16;
-    /// <summary>Hiding places, prey only.</summary>
+    /// <summary>Hiding places, prey only. Rocks, for both species; a world has either refuges or rocks.</summary>
     public const int Refuge = 24;
     /// <summary>Average heading of visible neighbours relative to own heading: sine, cosine.</summary>
     public const int NeighbourHeading = 32;
@@ -24,6 +24,11 @@ public static class Senses
     public const int Bias = 39;
     /// <summary>For food, prey and predator scent: level ahead, then left minus right.</summary>
     public const int Scent = 40;
+    /// <summary>
+    /// Fading taste of the last item of each kind, from -1 (poison) to 1 (good). It takes the place of the food and prey scent levels:
+    /// a world has either scent or poison.
+    /// </summary>
+    public const int Taste = 40, OtherTaste = 42;
     /// <summary>Predator: busy with a kill. Prey: inside a refuge.</summary>
     public const int Body = 46;
     /// <summary>Energy level in continuous mode. Otherwise how full a prey is, from 0 (starved) to 1, if prey can go hungry.</summary>
@@ -40,19 +45,28 @@ public static class Senses
     public const int Focus = 56;
     /// <summary>Remaining stamina, for creatures that tire.</summary>
     public const int Stamina = 62;
-    /// <summary>Size with everything; also a multiple of 8, so the last number is unused.</summary>
-    public const int Count = 64;
+    /// <summary>Size with everything except the second eye for food; also a multiple of 8, so the last number is unused.</summary>
+    public const int MotionCount = 64;
 
-    /// <summary>How many of the numbers the brains of a species receive.</summary>
-    public static int CountFor(SpeciesRecipe species) =>
-        species.SeesNeighbourMotion || species.TracksMotion || species.SprintSteps > 0 ? Count : BasicCount;
+    /// <summary>Food items of the second kind, for prey in worlds with poison. <see cref="Target"/> then shows only the first kind.</summary>
+    public const int OtherFood = 64;
+    public const int Count = 72;
+
+    /// <summary>How many of the numbers the brains of prey receive.</summary>
+    public static int ForPrey(Recipe recipe) => recipe.Food.Poison > 0 ? Count : CountFor(recipe.Prey);
+
+    /// <summary>How many of the numbers the brains of predators receive.</summary>
+    public static int ForPredators(Recipe recipe) => CountFor(recipe.Predator);
+
+    private static int CountFor(SpeciesRecipe species) =>
+        species.SeesNeighbourMotion || species.TracksMotion || species.SprintSteps > 0 ? MotionCount : BasicCount;
 
     private static readonly int[] MirrorOf = [.. Enumerable.Range(0, Count)];
     private static readonly float[] MirrorSign = [.. Enumerable.Repeat(1f, Count)];
 
     static Senses()
     {
-        foreach (int eye in new[] { Target, Neighbour, Threat, Refuge, Motion })
+        foreach (int eye in new[] { Target, Neighbour, Threat, Refuge, Motion, OtherFood })
             for (int k = 0; k < Sectors; k++)
                 MirrorOf[eye + k] = eye + (k + Sectors / 2) % Sectors;
         foreach (int leftward in new[] { NeighbourHeading, Hearing + 2, Scent + 1, Scent + 3, Scent + 5, Focus + 2, Focus + 4 })

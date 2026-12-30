@@ -13,15 +13,20 @@ public sealed partial class Arena
 
     private void PlaceItem(int item)
     {
+        var (x, y) = GrowSomewhere();
+        for (int tries = 0; tries < Tries && IsInRock(x, y); tries++)
+            (x, y) = GrowSomewhere();
+        (ItemX[item], ItemY[item]) = OutOfRock(x, y);
+    }
+
+    private (float X, float Y) GrowSomewhere()
+    {
         if (_patches.Length == 0)
-        {
-            (ItemX[item], ItemY[item]) = (RandomPlace(), RandomPlace());
-            return;
-        }
+            return (RandomPlace(), RandomPlace());
         var (cx, cy) = _patches[_rng.Below(_patches.Length)];
         float radius = _recipe.Food.PatchRadius * MathF.Sqrt(_rng.Unit());
         var (sin, cos) = MathF.SinCos(_rng.Unit() * MathF.Tau);
-        (ItemX[item], ItemY[item]) = (Fit(cx + radius * cos), Fit(cy + radius * sin));
+        return (Fit(cx + radius * cos), Fit(cy + radius * sin));
     }
 
     private void Eat()
@@ -33,7 +38,7 @@ public sealed partial class Arena
             if (!Alive[i] || Hidden[i]) continue;
             int n = Near(ItemX, ItemY, 0, ItemX.Length, X[i], Y[i], _recipe.Food.EatRadius, found);
             if (n == 0) continue;
-            Earn(i, _recipe.Food.ItemEnergy);
+            Taste(i, found[0]);
             PlaceItem(found[0]);
         }
     }

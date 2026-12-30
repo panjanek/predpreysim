@@ -56,8 +56,11 @@ are errors, and a recipe can build on another one:
 `check` prints the complete list of settings; [Recipe.cs](HerdSim/Recipes/Recipe.cs) explains each one. The sections:
 
 - `world`, `food`, `hiding`: size, edges, grazing or food items (optionally in patches), hiding anywhere or in refuges,
-  time needed to settle. With `grazingPace` prey must keep walking to find fresh grass; without it, prey that evolve
+  time needed to settle. With `food.poison` half of the items are good and the other half cost energy. Prey can tell the two
+  kinds apart, but which one is poisonous is drawn anew for every life, so they have to find out; with `food.swaps` it changes
+  during a life. With `grazingPace` prey must keep walking to find fresh grass; without it, prey that evolve
   together with their predators may simply stand still.
+- `rocks`: round obstacles that nobody can see or walk through. Both species see them coming
 - `hunger`: prey that starve unless they graze, and feel how full they are. The settings decide how much of their lives they
   must graze
 - `vigilance`: what keeps prey from noticing predators: grazing with the head down, and predators that move slowly. With
@@ -70,7 +73,8 @@ are errors, and a recipe can build on another one:
 - `prey`, `predator`: numbers, bodies, stamina, senses, brain (`neural` or `rules`), and grouping: whether creatures in
   one world are `unrelated`, `families` or `clones`. Two senses are off by default: `seesNeighbourMotion` (how fast the
   own kind moves) and `tracksMotion` (exact direction and movement of the nearest target or threat). A `symmetric`
-  neural brain treats left and right as mirror images. With `startRadius` a species starts close together, not scattered.
+  neural brain treats left and right as mirror images. With `prey.learns` good and bad bites change the connections of
+  the brain during life. Children inherit how fast each connection learns, never what a parent learned. With `startRadius` a species starts close together, not scattered.
 - `evolution`: generations with a fitness score, or `continuous` life with births and deaths; islands; mutation.
   With `trainingGenerations` each species first evolves against scripted opponents and only then meets the other one
 - `ecology`: energy rules for continuous life
@@ -107,7 +111,7 @@ Deliberate calls count as alarm calls only if all of this holds: over the last f
 3% of the time with a predator in view, and more than five times as often as otherwise; both deaf prey and prey that hear
 calls late die more (95% interval above 1); and by then the rules neither trigger calls nor mute false alarms.
 
-Three more verdicts appear when the recipe leaves room for the behaviour. Each needs the behaviour in the last fifth of the
+Five more verdicts appear when the recipe leaves room for the behaviour. Each needs the behaviour in the last fifth of the
 generations and an assay whose 95% interval shows that its owners depend on it:
 
 | Verdict | Behaviour | Proof |
@@ -115,11 +119,16 @@ generations and an assay whose 95% interval shows that its owners depend on it:
 | `escapeTogether` | Prey that see no predator, but have a neighbour within 40 units that does, move more than 1.5 times as fast as unaware prey. | More prey die when they see how fast neighbours move 150 steps late. |
 | `stalking` | Predators cross the outer half of the prey's sight at no more than half the speed they reach closer by, without just sitting there. | They catch less when prey notice slow predators as early as fast ones. |
 | `packHunting` | Predators catch more per head in a pack than alone. | They catch less when they cannot see each other. |
+| `learning` | At least 65% of what prey eat is good, where half of the food is poisonous. | They score less when they neither remember nor learn. |
+| `takingCover` | Prey are beside rocks at least twice as often as at random, and at least 1.1 times as often on the side away from a predator as on a random side. | They score less when they cannot see rocks. |
 
 **Assays** rerun the evolved creatures with one thing changed (prey that cannot see each other, deaf prey, signals or
 movement seen 150 steps late, hunters that cannot see their prey's movement, hungry prey that always feel starved or always
 feel full, fewer or more predators) from the same starting positions, and compare the prey's death rate. Only deaths by
 predators count. Below 1, predators catch less.
+For prey the report also shows how their score changes, which counts food and the cost of moving as well. That makes assays
+without memory (`preyForget`, `predatorsForget`) or without memory and learning (`preyNaive`) a small intelligence test: how much
+are creatures worth that know nothing of their own past?
 They show whether a behaviour really protects, which density alone cannot. Continuous worlds first settle for four
 epochs. Judge results by several seeds: single runs vary a lot.
 

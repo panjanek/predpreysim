@@ -22,7 +22,7 @@ public static class Experiment
     private static Genomes RunGenerations(Recipe recipe, IObserver observer, ParallelOptions parallel)
     {
         var phases = new Phases(recipe);
-        IBrain preyBrain = Brain.Create(recipe.Prey), predatorBrain = Brain.Create(recipe.Predator);
+        IBrain preyBrain = Brain.ForPrey(recipe), predatorBrain = Brain.ForPredators(recipe);
         int islands = recipe.Evolution.Islands, worlds = recipe.Evolution.Worlds / islands;
         var rng = new Rng(Rng.Seed(recipe.Seed));
         var population = new Genomes[islands];
@@ -93,7 +93,7 @@ public static class Experiment
     {
         if (recipe.Schedule.Count > 0)
             throw new UserError("schedule is not supported in continuous mode.");
-        IBrain preyBrain = Brain.Create(recipe.Prey), predatorBrain = Brain.Create(recipe.Predator);
+        IBrain preyBrain = Brain.ForPrey(recipe), predatorBrain = Brain.ForPredators(recipe);
         var rng = new Rng(Rng.Seed(recipe.Seed));
         var worlds = new Arena[recipe.Evolution.Worlds];
         for (int w = 0; w < worlds.Length; w++)

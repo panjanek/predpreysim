@@ -38,7 +38,8 @@ public sealed partial class Arena
         for (int k = 0; k < n; k++)
         {
             var (dx, dy, distance) = Offset(x, y, ItemX[found[k]], ItemY[found[k]]);
-            if (See(senses, Senses.Target, i, dx, dy, distance, self.Vision, _preyFov))
+            if (IsBehindRock(i, dx, dy)) continue;
+            if (See(senses, HasPoison && !IsFirstKind(found[k]) ? Senses.OtherFood : Senses.Target, i, dx, dy, distance, self.Vision, _preyFov))
                 view.Consider(dx, dy, distance);
         }
 
@@ -62,7 +63,7 @@ public sealed partial class Arena
         for (int k = 0; k < n; k++)
         {
             var (dx, dy, distance) = Offset(x, y, X[found[k]], Y[found[k]]);
-            if (IsUnnoticed(found[k], distance, sight)) continue;
+            if (IsUnnoticed(found[k], distance, sight) || IsBehindRock(i, dx, dy)) continue;
             if (!See(senses, Senses.Threat, i, dx, dy, distance, self.Vision, _preyFov)) continue;
             view.Threatened = true;
             view.Notice(found[k], dx, dy, distance);
@@ -103,7 +104,7 @@ public sealed partial class Arena
             int j = found[k];
             if (Hidden[j]) continue;
             var (dx, dy, distance) = Offset(x, y, X[j], Y[j]);
-            if (!See(senses, Senses.Target, i, dx, dy, distance, self.Vision, _predatorFov)) continue;
+            if (IsBehindRock(i, dx, dy) || !See(senses, Senses.Target, i, dx, dy, distance, self.Vision, _predatorFov)) continue;
             view.Consider(dx, dy, distance);
             view.Notice(j, dx, dy, distance);
             senses[Senses.Threat + SectorOf(i, dx, dy)]++;
@@ -145,7 +146,7 @@ public sealed partial class Arena
             int j = found[k];
             if (j == i) continue;
             var (dx, dy, distance) = Offset(X[i], Y[i], X[j], Y[j]);
-            if (!See(senses, Senses.Neighbour, i, dx, dy, distance, range, fov)) continue;
+            if (IsBehindRock(i, dx, dy) || !See(senses, Senses.Neighbour, i, dx, dy, distance, range, fov)) continue;
             float weight = pace?[j] ?? 1;
             sin += weight * (_sin[j] * _cos[i] - _cos[j] * _sin[i]);
             cos += weight * (_cos[j] * _cos[i] + _sin[j] * _sin[i]);

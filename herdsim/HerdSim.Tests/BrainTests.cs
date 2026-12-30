@@ -43,7 +43,7 @@ public class BrainTests
         int Genes(SpeciesRecipe species)
         {
             species.Brain = kind;
-            return Brain.Create(species).GenomeSize;
+            return Brain.ForPrey(new Recipe { Prey = species }).GenomeSize;
         }
         int basic = Genes(new SpeciesRecipe());
         Assert.That(Genes(new SpeciesRecipe { SeesNeighbourMotion = true }), Is.GreaterThan(basic));
@@ -60,7 +60,7 @@ public class BrainTests
             ("signals.enabled", true), ("scent.enabled", true), ("attack.killRadius", 0), ("vigilance.stillVisibility", 0.5),
             ("prey.symmetric", symmetric), ("prey.seesNeighbourMotion", true), ("prey.tracksMotion", true), ("prey.sprintSteps", 20),
             ("predator.symmetric", symmetric), ("predator.seesNeighbourMotion", true), ("predator.tracksMotion", true));
-        IBrain prey = Brain.Create(recipe.Prey), predator = Brain.Create(recipe.Predator);
+        IBrain prey = Brain.ForPrey(recipe), predator = Brain.ForPredators(recipe);
         var rng = new Rng(4);
         var cast = new Cast(prey, predator, [.. Enumerable.Range(0, 24).Select(_ => prey.Random(ref rng))], [.. Enumerable.Range(0, 4).Select(_ => predator.Random(ref rng))]);
         Arena world = new(recipe, cast, 1), mirrored = new(recipe, cast, 1);
@@ -100,7 +100,7 @@ public class BrainTests
     public void Crossover_takes_every_gene_from_one_of_the_parents_and_mixes_them(BrainKind kind)
     {
         var rng = new Rng(5);
-        var brain = Brain.Create(new SpeciesRecipe { Brain = kind });
+        var brain = Brain.ForPrey(new Recipe { Prey = new SpeciesRecipe { Brain = kind } });
         var child = Enumerable.Repeat(1f, brain.GenomeSize).ToArray();
         brain.Cross(child, Enumerable.Repeat(2f, brain.GenomeSize).ToArray(), ref rng);
         Assert.That(child, Has.All.EqualTo(1f).Or.All.EqualTo(2f).Or.Some.EqualTo(1f).And.Some.EqualTo(2f));

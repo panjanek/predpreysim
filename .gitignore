@@ -57,3 +57,5 @@ nunit-*.xml
 *.user
 
 .idea
+# results of the simulator: large, and reproducible from the recipes
+/runs/

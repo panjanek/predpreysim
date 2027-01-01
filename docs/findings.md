@@ -1,231 +1,10 @@
-# herdsim
+# Findings so far
 
-A command-line simulator that evolves predators and prey from random brains and measures whether herd behaviour
-appears: prey staying together, warning each other or fleeing together, predators stalking, hunting in packs or
-surrounding prey. Both can also learn during their lives, and prey can evolve warning colours and mimicry. It has no window. It writes numbers for analysis, PNG frames and films.
+The experiments in the order in which they were made, with numbers, controls and what did not work. Later ones sometimes correct earlier
+ones. Files in `recipes/` and `sweeps/` repeat them. How things are measured, and what each verdict asks for, is in the
+[manual](manual.md#what-a-run-leaves-behind).
 
-It is a separate program from the GUI application in `src/`, which inspired it; they share no code.
-
-## Quick start
-
-Needs the .NET 10 SDK. Run from this folder:
-
-```
-dotnet build -c Release
-dotnet test -c Release
-
-./HerdSim/bin/Release/net10.0/herdsim run recipes/herding.json --seeds 1-4
-./HerdSim/bin/Release/net10.0/herdsim report runs/herding
-./HerdSim/bin/Release/net10.0/herdsim render runs/herding/seed-1
-```
-
-A run of `herding.json` takes about 20 seconds on 16 cores. `render` prints the ffmpeg command that turns the frames
-into a video; `film` (below) makes the video itself if ffmpeg is installed.
-
-## Commands
-
-| Command | What it does |
-|---|---|
-| `run <recipe.json>` | Evolves one recipe, for one or several `--seeds`. `--set name=value` changes a single setting. |
-| `sweep <sweep.json>` | Evolves many variants of a recipe, each with several seeds, side by side. |
-| `report <folder>` | Table and PNG chart: one run over time, or a comparison of every run in the folder. |
-| `assay <run>` | Repeats the assays (below) with more worlds, for tighter intervals; `--genomes gen-00100` tests an earlier generation. |
-| `duel <folder>` | Pits predators of every saved generation against prey of every saved generation, in one run or in every run of a folder. Shows whether both species improve or go round in circles, which a steady catch hides. |
-| `render <run>` | PNG frames of the evolved creatures; `--genomes gen-00100` shows an earlier generation. |
-| `scout <run>` | Searches many worlds of a run for the clearest examples of a behaviour, as a start for a film. |
-| `film <film.json>` | Turns a film file into a video with slow motion, a camera that follows a creature, its brain at work, captions and charts. |
-| `thumbnail <run>` | Draws a picture that stands for a video: a predator's brain, its pack around a prey, and a few large words. |
-| `check <recipe.json>` | Validates a recipe and prints it with every setting filled in. |
-
-`herdsim help` lists all options. Results go to `runs/`, which git ignores. A finished run is never replaced unless
-`--overwrite` is given.
-
-Ten seeds of `recipes/one-world.json` take about 7 minutes on 16 cores with `--jobs 10`. The number of runs at a time and
-of threads (`--jobs`, `--threads`) never changes the results.
-
-## Recipes
-
-A recipe is a JSON file with the settings that differ from the defaults. Comments are allowed, misspelled settings
-are errors, and a recipe can build on another one:
-
-```jsonc
-{
-  "extends": "herding.json",
-  "name": "slow-predators",
-  "predator": { "speed": 0.9 }
-}
-```
-
-`check` prints the complete list of settings; [Recipe.cs](HerdSim/Recipes/Recipe.cs) explains each one. The sections:
-
-- `world`, `food`, `hiding`: size, edges, grazing or food items (optionally in patches), hiding anywhere or in refuges,
-  time needed to settle. With `food.poison` half of the items are good and the other half cost energy. Prey can tell the two
-  kinds apart, but which one is poisonous is drawn anew for every life, so they have to find out; with `food.swaps` it changes
-  during a life. With `grazingPace` prey must keep walking to find fresh grass; without it, prey that evolve
-  together with their predators may simply stand still.
-- `rocks`: round obstacles that nobody can see or walk through. Both species see them coming
-- `hunger`: prey that starve unless they graze, and feel how full they are. The settings decide how much of their lives they
-  must graze
-- `vigilance`: what keeps prey from noticing predators: grazing with the head down, and predators that move slowly. With
-  `headDownSight` prey still notice what is close while their head is down
-- `attack`: confusion by crowds, handling time after a kill, tough prey that need several bites and heal, bonus for
-  helpers or for attacking from several sides
-- `defence`: some prey are poisonous. Biting one costs a predator energy and killing it brings nothing, but it survives a single bite if
-  `attack.bites` is higher than 1. Poisonous and harmless prey are two species that breed separately. Every prey has a look, and
-  predators see looks. Usually the two species look completely different; with `looksEvolve` one or both inherit their looks. Which look
-  means poison is drawn anew for every world, so predators have to find out by biting (`looksRedrawn`)
-- `signals`: an alarm that is involuntary, deliberate, or both; range, cost, on/off or graded loudness, and how loud a
-  call can be while no predator is in view
-- `scent`: smell of food, prey and predators
-- `prey`, `predator`: numbers, bodies, stamina, senses, brain (`neural` or `rules`), and grouping: whether creatures in
-  one world are `unrelated`, `families` or `clones`. Two senses are off by default: `seesNeighbourMotion` (how fast the
-  own kind moves) and `tracksMotion` (exact direction and movement of the nearest target or threat). A `symmetric`
-  neural brain treats left and right as mirror images. With `learns` good and bad bites change the connections of
-  the brain during life, for prey where food is poisonous and for predators where prey are. Children inherit how fast each connection learns, never what a parent learned. With `startRadius` a species starts close together, not scattered.
-- `evolution`: generations with a fitness score, or `continuous` life with births and deaths; islands; mutation.
-  With `trainingGenerations` each species first evolves against scripted opponents and only then meets the other one
-- `ecology`: energy rules for continuous life
-- `schedule`: settings that change at a given generation
-
-A sweep names a base recipe, seeds, `variants` (named sets of settings) and `vary` (lists of values, all combined):
-
-```jsonc
-{
-  "recipe": "../recipes/herding.json",
-  "seeds": [1, 2, 3, 4],
-  "variants": { "cue": {}, "no-cue": { "signals.enabled": false } },
-  "vary": { "attack.handlingSteps": [0, 40, 80] }
-}
-```
-
-## What a run leaves behind
-
-| File | Content |
-|---|---|
-| `summary.json` | Start and end averages, verdicts, assay results. Read this first. |
-| `metrics.csv` | One row per generation. While species train apart, it mixes evolved creatures and their scripted opponents. |
-| `assays.csv` | All metrics for every assay. |
-| `recipe.json` | The complete recipe including the seed. Running it again gives identical results on the same machine. |
-| `genomes/` | Final genomes and checkpoints, for `render`, `assay` and `duel`. |
-| `duel.csv` | Only after `duel`: the prey's score and all metrics for every pair of generations. |
-
-The main measure is `preyDensity`: how many prey are within 30 units of a prey, divided by what random placement would
-give. Prey count as clustered when it averages 3 or more over the last fifth of the generations. They count as herding
-only if the density also falls below 75% once they cannot see each other; otherwise a food patch or births beside the
-parent may bring them together.
-
-Deliberate calls count as alarm calls only if all of this holds: over the last fifth of the generations prey call at least
-3% of the time with a predator in view, and more than five times as often as otherwise; both deaf prey and prey that hear
-calls late die more (95% interval above 1); and by then the rules neither trigger calls nor mute false alarms.
-
-Eight more verdicts appear when the recipe leaves room for the behaviour. Each needs the behaviour in the last fifth of the
-generations and an assay whose 95% interval shows that its owners depend on it:
-
-| Verdict | Behaviour | Proof |
-|---|---|---|
-| `escapeTogether` | Prey that see no predator, but have a neighbour within 40 units that does, move more than 1.5 times as fast as unaware prey. | More prey die when they see how fast neighbours move 150 steps late. |
-| `stalking` | Predators cross the outer half of the prey's sight at no more than half the speed they reach closer by, without just sitting there. | They catch less when prey notice slow predators as early as fast ones. |
-| `packHunting` | Predators catch more per head in a pack than alone. | They catch less when they cannot see each other. |
-| `learning` | At least 65% of what prey eat is good, where half of the food is poisonous. | They score less when they neither remember nor learn. |
-| `predatorsLearn` | Predators are at least twice as choosy as without experience: how much more readily they pick harmless than poisonous prey for a first bite. | They score less when they neither remember nor learn. |
-| `warningColours` | The average looks of poisonous and harmless prey are at least 0.3 apart, where 1 is completely different. | Poisonous prey score less when they look like harmless ones. |
-| `mimicry` | The average looks are less than 0.3 apart. | Harmless prey score less when they look as different from poisonous ones as possible. |
-| `takingCover` | Prey are beside rocks at least twice as often as at random, and at least 1.1 times as often on the side away from a predator as on a random side. | They score less when they cannot see rocks. |
-
-**Assays** rerun the evolved creatures with one thing changed (prey that cannot see each other, deaf prey, signals or
-movement seen 150 steps late, hunters that cannot see their prey's movement, hungry prey that always feel starved or always
-feel full, fewer or more predators) from the same starting positions, and compare the prey's death rate. Only deaths by
-predators count. Below 1, predators catch less.
-For prey the report also shows how their score changes, which counts food and the cost of moving as well. That makes assays
-without memory (`preyForget`, `predatorsForget`) or without memory and learning (`preyNaive`, `predatorsNaive`) a small intelligence test: how much
-are creatures worth that know nothing of their own past?
-They show whether a behaviour really protects, which density alone cannot. Continuous worlds first settle for four
-epochs. Judge results by several seeds: single runs vary a lot.
-
-## Films
-
-`render` shows a world as it is. `film` tells a story about it: [films/](films) holds nine, each with the command that
-evolves its creatures. `film films` makes them all in `runs/films`; `--stills 12` draws only an overview picture, which is the
-quick way to try out changes.
-
-```jsonc
-{
-  "title": "The pack",
-  "run": "../runs/one-world-long-lives/seed-109",   // relative to this file
-  "parts": [
-    {
-      "world": 69, "follow": "predator 1",
-      "from": 640, "to": 1918,
-      "speed": { "1010": 34, "1082": 14, "1239": 34 },
-      "height": { "759": 404, "1082": 140 },
-      "captions": [{ "from": 942, "to": 1096, "text": "They wait for each other." }],
-      "charts": [{ "title": "prey caught", "lines": ["kills"] }]
-    }
-  ]
-}
-```
-
-- All times are simulation steps, so captions, zoom and slow motion stay on their events when the speed changes. `speed` is in
-  steps per second, `height` is how much of the world fits on the screen. Both are a number or values at certain steps with
-  smooth changes in between.
-- Without `follow` the camera shows the whole world. `"camera": "herd"` keeps the group around the creature in the middle.
-- In close shots the brain of the creature appears: a network with what flows through it and, in yellow, what it learned in this
-  life, or for rule brains what each sense adds to speed and calling. `"brain": false` hides it.
-- A part can show another run, world or generation (`"genomes": "gen-00050"`). Parts dissolve into each other for `transition`
-  seconds while both keep playing. If they show the same kind of world they share one camera, so only the creatures change.
-- `"beside": { "label": "deaf prey", "without": { "deaf": true } }` shows the same world a second time without an ability. The
-  abilities are those of the assays, see `Handicap` in [Arena.cs](HerdSim/Simulation/Arena.cs).
-- `"preyColors": "alertness"` shows who is calm, who runs and who sees a predator.
-- Charts show `lines` or `events` over a life (see [Measures.cs](HerdSim/Films/Measures.cs)), or with `generations` a column of
-  `metrics.csv`. [FilmScript.cs](HerdSim/Films/FilmScript.cs) explains every setting.
-
-### A complete video with music
-
-[films/complete/not-programmed.json](films/complete/not-programmed.json) joins all films into one of six minutes and cuts it to a
-song:
-
-```powershell
-dotnet run -c Release --project HerdSim -- film films/complete/not-programmed.json --fps 30 --no-frames
-dotnet run -c Release --project HerdSim -- film films/complete/not-programmed.json --height 2160 --no-frames    # 4K, 60 frames per second
-```
-
-```jsonc
-{
-  "music": { "file": "song.mp3", "tempo": 86.66667, "start": 1.536, "play": [[0, 44], [12, 52]] },
-  "chapters": [
-    { "film": "../1-birth-of-a-herd.json", "parts": [{ "bars": 4 }, { "bars": 4 }, { "bars": 4 }, { "bars": 12, "sync": { "539": 8 } }] },
-    { "title": "", "run": "../../runs/herding/seed-4", "parts": [{ "bars": 8, "cards": [{ "from": 20, "to": 300, "title": "The end" }] }] }
-  ]
-}
-```
-
-- `chapters` take the place of `parts`. A chapter takes over a whole film with `film`; whatever else it says changes that film, part
-  by part. Chapters have their own title and legend, and the command prints when each one begins.
-- With `music` the bars of the song are the clock. `start` is the second at which bar 0 begins. Every part gets a length in `bars`,
-  and its speed is scaled to fit; the middle of each transition falls on a bar line. `sync` puts decisive steps on a bar: here step
-  539 is shown eight bars after the part begins.
-- `play` arranges the song: up to bar 44, then again from bar 12. Jumps sound natural between bars where the chords change.
-- `cards` are large texts in the middle, for the beginning and the end.
-- `--no-frames` sends the pictures straight to ffmpeg. In 4K the frames would fill tens of gigabytes.
-
-The frame rate only decides how often a film looks at its world. Worlds are recorded in simulation steps before anything is drawn and
-positions between two steps are interpolated, so 30 and 60 frames per second show the same lives at the same moments.
-
-`scout runs/alarm-calls/seed-37 --for hiding` prints worlds, creatures and steps to start from. What it finds are the clearest of
-many worlds, not typical ones; how common a behaviour is, only the assays tell.
-
-### A thumbnail
-
-```powershell
-dotnet run -c Release --project HerdSim -- thumbnail runs/warning-colours/seed-510 --world 47 --step 132 --prey 13 --predator 2 --text "THEY LEARN"
-```
-
-draws `runs/films/thumbnail.png` (1280 x 720), the picture for the video above. Brain and places are those of that moment: the strongest
-senses of this predator, what flows through its network and, in yellow, the connections that learning changed most. Other prey are left
-out. `--design` offers `wired` (the default), `split`, `diagonal`, `inside` (one large predator, whose chase is drawn and not recorded)
-and `quiet`, or `all` to compare them. The bottom right corner stays free, because YouTube prints the length of the video there.
-
-## Findings so far
+<a id="herds"></a>
 
 **Prey form herds from random brains, even when unrelated** (`sweeps/herding-causes.json`, 4 seeds each):
 
@@ -242,6 +21,8 @@ and `quiet`, or `all` to compare them. The bottom right corner stays free, becau
 - Most of the benefit is the warning. Deaf prey die 26-70% more often, prey blind to each other 5-17% more often.
 - Herds are small, typically 4 prey out of 32 at a time, about 10 at most in the replay checked.
 
+<a id="surround"></a>
+
 **Packs surround prey a little, and mostly not because of the flanking rule** (`sweeps/pack-brains.json`, 4 seeds each).
 Encirclement at kills, 0 = all on one side, 1 = all around:
 
@@ -255,6 +36,8 @@ Encirclement at kills, 0 = all on one side, 1 = all around:
   prove teamwork.
 - Neural predators are unreliable here: one of four seeds never learned to kill.
 
+<a id="ecosystem"></a>
+
 **No clear herding yet without a fitness function** (`sweeps/ecosystem-controls.json`, 2 seeds each). In the continuous
 world, where creatures only live, breed and die, density reaches 18.6 and 26.6, but prey that cannot see each other
 stay just as dense: children are simply born beside their parents. With births anywhere density is 7.1 and 7.6 after
@@ -263,6 +46,8 @@ stay just as dense: children are simply born beside their parents. With births a
 
 **Clones are not enough on their own** (`recipes/herding-clones.json`, 3 seeds): without the cue 1 of 3 herds, or 2 of 3 if
 bodies can overlap; with the cue 3 of 3.
+
+<a id="alarm-calls"></a>
 
 **Deliberate alarm calls evolve from random genes in 14 of 20 runs** of `alarm-calls.json`. Clones graze in the open, see
 only what is in front of them and can hide anywhere. In those 14 runs they call in 17-93% of the steps with a
@@ -296,6 +81,8 @@ two long-life variants were repeated on 10 new ones (30-39):
 - An older approach, an involuntary cue that fades out (`sweeps/alarm-handover.json`, neural brain), left working calls
   in 1 of 6 seeds, and in 0 of 6 without the cue.
 
+<a id="escaping"></a>
+
 **Prey escape together without any signal** (`sweeps/escaping-causes.json`, seeds 61-65). Unrelated prey graze with their
 head down 80% of the time and then miss predators, but they still see each other. They evolve to run when a neighbour runs:
 
@@ -312,6 +99,8 @@ head down 80% of the time and then miss predators, but they still see each other
   per 1000 steps of a prey's life.
 - These prey do not herd: density stays at 1.0-1.4.
 
+<a id="packs"></a>
+
 **Predators hunt as a pack when prey are tough and can be outlasted** (`sweeps/tough-prey-causes.json`, seeds 61-65). No rule
 rewards teamwork here. Prey need three bites and heal within 100 steps. Even tired predators run a little faster than prey.
 
@@ -326,6 +115,8 @@ rewards teamwork here. Prey need three bites and heal within 100 steps. Even tir
 
 - In `tough-prey.json` 91-93% of the kills have a second predator within 30 units, against 24-27% with easy prey.
 - Packs gather on the same prey rather than surround it: encirclement is 0.33-0.39, much like with the flanking bonus above.
+
+<a id="stalking"></a>
 
 **A lone predator learns to stalk** (`sweeps/stalking-causes.json`, seeds 61-65). Prey are faster than a tired predator and
 notice slow movement late. For comparison, a scripted predator that simply sprints at the nearest prey catches 0.38:
@@ -346,6 +137,8 @@ notice slow movement late. For comparison, a scripted predator that simply sprin
 
 In these three results the other species follows a script. The pack recipe was chosen by comparing a few variants on seeds
 1-3, not on the seeds shown here.
+
+<a id="both-evolve"></a>
 
 **All three behaviours can survive when both species evolve** (`sweeps/*-both-evolve.json`, seeds 71-75). Either both start
 from random genes and meet at once, or each first evolves against the script for 100 generations. Unless noted, prey must
@@ -368,6 +161,8 @@ walk to find fresh grass:
 - Whether predators cooperate depends on them and not on the prey: in a trial that crossed the predators and prey of four runs,
   those that needed each other did so against all prey.
 - Both sides keep improving after they meet. Final stalkers catch 2.0 of the final prey, their trained ancestors 1.5.
+
+<a id="one-world"></a>
 
 **One world supports all three at once, but two of them only in a weak form** (`recipes/one-world.json`,
 `sweeps/one-world-causes.json`, seeds 91-95). Both species evolve. The table counts the runs in which the assay shows a clear
@@ -410,6 +205,8 @@ after 350 and after 1,000 generations. The table counts the runs that pass each 
   after 350 generations, and the effect grew in 13 of 15 runs.
 - Packs came to rely more on seeing each other in seeds 101-110, but not in 91-95. One run lost this reliance.
 
+<a id="arms-race"></a>
+
 **Both species improve although the catch stays the same.** `herdsim duel runs/one-world-longer` pits predators and prey
 of different generations against each other, here every hundredth one on 128 worlds per pair and run. From the time they first
 meet, in generation 200, predators always catch 0.55-0.64 prey each from prey of their own generation. The result changes when the
@@ -429,6 +226,8 @@ final predators or the final prey take the place of an earlier generation (15 ru
 - The catch alone cannot show progress, and for prey it even misleads. Prey of generation 100 are as hard to catch as the final
   ones, but they move about three times as fast while they notice nothing. By what evolution selects on, food minus the cost of
   moving, they score 0.12 lower.
+
+<a id="long-lives"></a>
 
 **Longer lives bring much better prey** (`sweeps/one-world-lives.json`). The world of
 `recipes/one-world-long-lives.json` differs from the combined world in one setting: a life lasts 2,100 steps instead of 700. That
@@ -459,6 +258,8 @@ generations. In a test outside herdsim, the final creatures of the variants met 
 - Herds seem to appear more often, in 6 of 15 runs against 1, but that is mostly the time prey have to gather: in lives of
   2,100 steps the usual prey herd in 4 of 15 runs too. Compare densities only between lives of the same length.
 
+<a id="population"></a>
+
 **Fewer genomes bring better prey** (`recipes/one-world-small-population.json`, `sweeps/one-world-population.json`). Here 48 prey
 genomes evolve instead of 192, in the same number of worlds. Each is judged by about 48 lives per generation instead of 12, and the
 computing time stays the same. 15 seeds, 350 generations, lives of 2,100 steps:
@@ -481,6 +282,8 @@ computing time stays the same. 15 seeds, 350 generations, lives of 2,100 steps:
 - The likely reason is again that luck decides less, since each genome lives four times as many lives. The variant `more-lives`
   above points the same way. It is not proven: a smaller population also changes how fast good genes spread.
 
+<a id="selfish-herd"></a>
+
 **Prey hide behind strangers, not behind copies of themselves** (`sweeps/one-world-population.json`, 15 seeds). When all prey of a
 world share one genome, they no longer form herds:
 
@@ -495,6 +298,8 @@ world share one genome, they no longer form herds:
 - Clones do use each other in other ways: they die 3.6 times as often (2.4-5.3) when they cannot see each other.
 - Clones did form herds in the world of `herding-clones.json`, with an involuntary alarm. So this result holds for this world only.
 - In a trial on 4 seeds, families of 4 or 8 lay in between: 1 and 2 herds, against 3 with strangers and 0 with clones.
+
+<a id="confusion"></a>
 
 **Strong confusion brings reliable herds, but weakens stalking** (`recipes/one-world-confusion.json`). With `attack.confusion` 2, a bite
 succeeds with a chance of one divided by the square of the number of prey within 30 units of the predator: 1 in 4 with two prey,
@@ -529,6 +334,8 @@ change of the death rate (95% interval over the runs):
 
 - It does not combine with the smaller population. With 48 prey genomes and strong confusion, prey herd in 7 of the 11 other seeds
   and all three effects are clear in 5.
+
+<a id="hunger"></a>
 
 **Mild hunger makes prey weigh food against danger** (`recipes/one-world-hunger.json`, 15 seeds, 350 generations). In the world
 with longer lives, a full prey now starves after 600 steps at rest and three times sooner at top speed, and 150 steps of grazing
@@ -583,6 +390,8 @@ fill an empty one. Prey graze whenever they move slower than half their top spee
 
 - Trials on the same four seeds with test code that is not part of herdsim: predators that starve too ignored how hungry they
   were, and neither grass that runs out nor letting prey stand and watch instead of grazing made a visible difference.
+
+<a id="dash"></a>
 
 **A final dash pays, but evolution neither finds it nor keeps it.** These tests used the final creatures of the 15 long runs and
 test code that is not part of herdsim. The prey stay as they are, only the predators change. Catch compared with the evolved
@@ -664,6 +473,8 @@ rows put both kinds of predators against the usual prey:
 - Prey pass the escaping verdict more often, but they are not better at surviving: the usual predators catch 1.67 times as many of
   them (1.43-1.95). One possible reason is practice: they grazed with heads down as in the final world for 155 generations, the usual prey for 350.
 
+<a id="learning"></a>
+
 **Learning and packs evolve side by side, hiding behind rocks does not** (`recipes/one-world-learning.json`,
 `sweeps/one-world-learning.json`). The world with longer lives gets 20 rocks and, instead of grass, two kinds of food items. One kind
 is poisonous, and which one is drawn anew for every life, so no gene can know it. Every bite tells a prey whether it was good, and
@@ -699,6 +510,8 @@ changes the connections of its brain. Verdicts after 350 generations, seeds 211-
   Approaching unnoticed still helps predators, but less than in the world with grass: prey that notice them early die 0.86 times as
   often (0.79-0.93), compared with 0.49.
 
+<a id="warning-colours"></a>
+
 **Predators learn whom to bite, and that drives warning colours and mimicry** (`recipes/poisonous-prey.json`,
 `recipes/warning-colours.json`, `recipes/mimicry.json`, `sweeps/poisonous-prey.json`). Half of the 48 prey are poisonous. The two species
 look different, but which look means poison is drawn anew for every world, so no predator is born knowing it. Seeds 501-510, after 200
@@ -729,12 +542,3 @@ during life:
 - When both species inherit their looks, no run keeps warning colours, and in none do predators still learn at the end.
 - The poison has to grow step by step while predators train. With the full cost from the start, clumsy beginners lose more than they
   gain and give up hunting.
-
-## Code
-
-- `HerdSim/Recipes`: settings, merging, validation, schedule
-- `HerdSim/Simulation`: one world (`Arena`), split into senses, life (eating, hunting, breeding) and measuring
-- `HerdSim/Brains`: what brains receive and control, and the two brain types. A new creature model implements `IBrain`.
-- `HerdSim/Evolution`: breeding, evaluation, generational and continuous evolution, assays, duels
-- `HerdSim/Output`, `HerdSim/Commands`: files, verdicts, charts, frames and the command line
-- `HerdSim/Films`: film files, recording, drawing, and the search for scenes

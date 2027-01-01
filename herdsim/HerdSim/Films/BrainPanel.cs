@@ -41,8 +41,8 @@ internal sealed class BrainPanel : IMindPanel
     /// <summary>The largest change that learning made in this life.</summary>
     private readonly float _mostLearned;
     private readonly List<Group> _groups = [];
-    private readonly int[] _mirror = new int[Senses.Count];
-    private readonly float[] _sign = new float[Senses.Count];
+    private readonly int[] _mirror;
+    private readonly float[] _sign;
 
     public BrainPanel(Recording recording)
     {
@@ -57,17 +57,7 @@ internal sealed class BrainPanel : IMindPanel
         _calls = prey && recipe.Signals.Enabled && recipe.Signals.Voluntary;
         _mostLearned = Enumerable.Range(0, _r.Steps).Select(t => _r[t].Thought).OfType<Thought>().SelectMany(m => m.Learned.Take(2 * _hidden)).Select(MathF.Abs).Append(1e-3f).Max();
 
-        // Asks the simulator for its mirror image, so that this drawing cannot disagree with it.
-        var probe = new float[Senses.Count];
-        var image = new float[Senses.Count];
-        for (int i = 0; i < Senses.Count; i++)
-        {
-            Array.Clear(probe);
-            probe[i] = 1;
-            Senses.Mirror(probe, image);
-            int to = Array.FindIndex(image, v => v != 0);
-            (_mirror[to], _sign[to]) = (i, image[to]);
-        }
+        (_mirror, _sign) = MirrorImage();
 
         bool poison = prey ? recipe.Food.Poison > 0 : recipe.Defence.Poisonous > 0;
         if (prey)
@@ -96,6 +86,23 @@ internal sealed class BrainPanel : IMindPanel
 
         void Ring(string name, SKColor color, int eye) => _groups.Add(new Group(name, color, [.. Enumerable.Range(eye, Senses.Sectors)], true));
         void Row(string name, SKColor color, int first, int count) => _groups.Add(new Group(name, color, [.. Enumerable.Range(first, count)], false));
+    }
+
+    /// <summary>For every sense the one that takes its place in the mirror image, and with which sign. Asks the simulator, so that drawings cannot disagree with it.</summary>
+    internal static (int[] Mirror, float[] Sign) MirrorImage()
+    {
+        var (mirror, sign) = (new int[Senses.Count], new float[Senses.Count]);
+        var probe = new float[Senses.Count];
+        var image = new float[Senses.Count];
+        for (int i = 0; i < Senses.Count; i++)
+        {
+            Array.Clear(probe);
+            probe[i] = 1;
+            Senses.Mirror(probe, image);
+            int to = Array.FindIndex(image, v => v != 0);
+            (mirror[to], sign[to]) = (i, image[to]);
+        }
+        return (mirror, sign);
     }
 
     public void Draw(SKCanvas canvas, SKRect box, float step)

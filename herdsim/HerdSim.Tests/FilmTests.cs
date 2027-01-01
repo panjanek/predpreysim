@@ -269,6 +269,50 @@ public class FilmTests
         Assert.That(() => { for (int frame = 0; frame < film.Frames; frame++) film.Draw(frame, 90).Dispose(); }, Throws.Nothing);
     }
 
+    private static string RunOf(Recipe recipe)
+    {
+        var run = new RunFolder(Make.TemporaryFolder());
+        run.SaveRecipe(recipe);
+        run.OpenMetrics().Dispose();
+        run.SaveGenomes("final", Random(recipe));
+        return run.Location;
+    }
+
+    [Test]
+    public void Thumbnails_come_in_every_design()
+    {
+        string run = RunOf(Rich), output = Path.Combine(Make.TemporaryFolder(), "a.png");
+        string[] scene = [run, "--world", "4", "--step", "20", "--prey", "3", "--predator", "1"];
+        Command.Thumbnail([.. scene, "--text", "HUNT OR LEARN", "--out", output]); // begins and ends with an upright stroke
+        using var image = SKBitmap.Decode(output);
+        Assert.That((image.Width, image.Height), Is.EqualTo((1280, 720)));
+
+        // The letters stand in the middle: as much black to the left of the first one as to the right of the last one.
+        var letters = Enumerable.Range(0, image.Width).Where(x => Enumerable.Range(600, 50).Any(y => image.GetPixel(x, y).Green > 100)).ToList();
+        Assert.That(letters[0] + letters[^1], Is.EqualTo(image.Width - 1).Within(4));
+        var (first, last) = (image.GetPixel(letters[0] + 10, 620), image.GetPixel(letters[^1] - 10, 620));
+        Assert.That(first.Blue, Is.GreaterThan(first.Red), "prey are blue");
+        Assert.That(last.Red, Is.GreaterThan(last.Blue), "predators are red");
+
+        Command.Thumbnail([.. scene, "--text", "A text that is much too long for one line of a picture", "--design", "all", "--out", output]);
+        Assert.That(Thumbnail.Designs.All(d => File.Exists(Path.ChangeExtension(output, null) + $"-{d}.png")));
+    }
+
+    [TestCase("--prey is missing", "--world", "4", "--step", "20", "--predator", "1")]
+    [TestCase("steps 0 to", "--world", "4", "--step", "9999", "--prey", "3", "--predator", "1")]
+    [TestCase("There are prey 0 to", "--world", "4", "--step", "20", "--prey", "900", "--predator", "1")]
+    [TestCase("no predator 9", "--world", "4", "--step", "20", "--prey", "3", "--predator", "9")]
+    [TestCase("Unknown design", "--world", "4", "--step", "20", "--prey", "3", "--predator", "1", "--design", "round")]
+    public void Impossible_thumbnails_are_explained(string message, params string[] scene) =>
+        Assert.That(() => Command.Thumbnail([RunOf(Rich), .. scene]), Throws.TypeOf<UserError>().With.Message.Contains(message));
+
+    [Test]
+    public void Thumbnails_need_a_neural_network()
+    {
+        string run = RunOf(Make.Recipe(("world.steps", 60), ("predator.brain", "rules")));
+        Assert.That(() => Command.Thumbnail([run, "--world", "1", "--step", "5", "--prey", "0", "--predator", "0"]), Throws.TypeOf<UserError>().With.Message.Contains("neural networks"));
+    }
+
     [TestCase("""{ "parts": [] }""", "parts")]
     [TestCase("""{ "parts": [{}] }""", "\"run\" is missing")]
     [TestCase("""{ "run": "RUN", "parts": [{ "sped": 3 }] }""", "sped")]

@@ -41,6 +41,12 @@ public static class Command
               --stills 12                only one picture with this many moments, to check a film quickly
               --at 12.5,30               only these seconds, in full size
               --no-frames                only the video, without saving its frames
+          herdsim thumbnail <run folder> a picture for a video: a predator's brain, its pack around a prey, and large words
+              --world 47 --step 132      the moment, e.g. from scout --for packs
+              --prey 13 --predator 2     who is hunted, and whose brain is shown
+              --text "THEY LEARN"        the last word gets the colour of predators, the others that of prey
+              --design wired             or split, diagonal, inside, quiet, all
+              --genomes final  --out <file.png>
           herdsim check <recipe.json>    validate a recipe and print it with all settings filled in
               --set name=value
 
@@ -201,6 +207,22 @@ public static class Command
                 if (film.Contents.Count() > 1)
                     foreach (var (second, title) in film.Contents) Console.WriteLine($"{(int)second / 60}:{(int)second % 60:00} {(title.Length > 0 ? title : "End")}");
             }
+        }
+    }
+
+    public static void Thumbnail(string[] words)
+    {
+        var a = new Arguments(words, ["world", "step", "prey", "predator", "text", "design", "genomes", "out"], []);
+        var (_, recipe, genomes) = Evolved(a, new RunFolder(a.Single("run folder")));
+        int Needed(string option) => a.Text(option) is null ? throw new UserError($"--{option} is missing.") : a.Number(option, 0);
+        var recording = new Recording(recipe, genomes, Needed("world"), $"predator {Needed("predator")}");
+        var thumbnail = new Thumbnail(recording, Needed("step"), Needed("prey"), a.Text("text") ?? "");
+        string output = a.Text("out") ?? Path.Combine("runs", "films", "thumbnail.png"), design = a.Text("design") ?? Films.Thumbnail.Designs[0];
+        foreach (string name in design == "all" ? Films.Thumbnail.Designs : [design])
+        {
+            string path = design == "all" ? Path.ChangeExtension(output, null) + $"-{name}.png" : output;
+            thumbnail.Save(name, path);
+            Console.WriteLine(path);
         }
     }
 

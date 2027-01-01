@@ -16,6 +16,7 @@ try
         case "render": Command.Render(args[1..]); break;
         case "scout": Command.Scout(args[1..]); break;
         case "film": Command.Film(args[1..]); break;
+        case "thumbnail": Command.Thumbnail(args[1..]); break;
         case "check": Command.Check(args[1..]); break;
         case null or "help" or "--help" or "-h": Console.WriteLine(Command.Help); break;
         default: throw new UserError($"Unknown command \"{args[0]}\".\n\n{Command.Help}");

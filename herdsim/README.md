@@ -34,6 +34,7 @@ into a video; `film` (below) makes the video itself if ffmpeg is installed.
 | `render <run>` | PNG frames of the evolved creatures; `--genomes gen-00100` shows an earlier generation. |
 | `scout <run>` | Searches many worlds of a run for the clearest examples of a behaviour, as a start for a film. |
 | `film <film.json>` | Turns a film file into a video with slow motion, a camera that follows a creature, its brain at work, captions and charts. |
+| `thumbnail <run>` | Draws a picture that stands for a video: a predator's brain, its pack around a prey, and a few large words. |
 | `check <recipe.json>` | Validates a recipe and prints it with every setting filled in. |
 
 `herdsim help` lists all options. Results go to `runs/`, which git ignores. A finished run is never replaced unless
@@ -212,6 +213,17 @@ positions between two steps are interpolated, so 30 and 60 frames per second sho
 
 `scout runs/alarm-calls/seed-37 --for hiding` prints worlds, creatures and steps to start from. What it finds are the clearest of
 many worlds, not typical ones; how common a behaviour is, only the assays tell.
+
+### A thumbnail
+
+```powershell
+dotnet run -c Release --project HerdSim -- thumbnail runs/warning-colours/seed-510 --world 47 --step 132 --prey 13 --predator 2 --text "THEY LEARN"
+```
+
+draws `runs/films/thumbnail.png` (1280 x 720), the picture for the video above. Brain and places are those of that moment: the strongest
+senses of this predator, what flows through its network and, in yellow, the connections that learning changed most. Other prey are left
+out. `--design` offers `wired` (the default), `split`, `diagonal`, `inside` (one large predator, whose chase is drawn and not recorded)
+and `quiet`, or `all` to compare them. The bottom right corner stays free, because YouTube prints the length of the video there.
 
 ## Findings so far
 

@@ -148,7 +148,7 @@ public class FilmTests
             Assert.That(Brightness(film, frame), Is.GreaterThan(0.85 * Math.Min(before, after)), $"frame {frame}");
         Assert.That(Brightness(film, 0), Is.LessThan(0.1 * before), "only the film as a whole starts from black");
         Assert.That(Brightness(film, film.Frames - 1), Is.LessThan(0.25 * before));
-        Assert.That(film.HastyCaptions().Single(), Does.Contain("far too early"));
+        Assert.That(film.Warnings().Single(), Does.Contain("far too early"));
     }
 
     [Test]
@@ -162,6 +162,75 @@ public class FilmTests
         }
         Assert.That(new[] { Brightest(28), Brightest(42) }, Is.All.GreaterThan(200));
         Assert.That(Enumerable.Range(30, 10).Min(Brightest), Is.LessThan(40), "the first is gone before the second appears");
+    }
+
+    /// <summary>At 120 beats per minute and two beats per bar, a bar lasts a second.</summary>
+    private const string ToMusic = """
+        { "title": "To music", "run": "RUN", "transition": 0.4, "curtain": 0, "music": { "file": "song.wav", "tempo": 120, "beatsPerBar": 2, "start": 0.5, "play": [[0, 4], [1, 3]] }, "parts": [
+          { "bars": 2, "from": 0, "to": 100, "speed": { "0": 30, "100": 60 }, "sync": { "80": 1 } },
+          { "bars": 1, "from": 50, "to": 150, "speed": 7 },
+          { "bars": 3, "from": 50, "to": 150 } ] }
+        """;
+
+    [Test]
+    public void Parts_begin_on_bars_and_show_their_moments_on_them()
+    {
+        var script = FilmScript.Load(Script(ToMusic));
+        var film = new Film(script, 30);
+        Assert.That(film.Seconds, Is.EqualTo(0.5 + 6).Within(0.02));
+        Assert.That(film.Frames, Is.EqualTo(195));
+        var shot = new Shot(script.Parts[0], new Slot(162, 30, 60)); // half a second before bar 0, two bars, and half a transition
+        Assert.That(shot.Ticks, Is.EqualTo(162));
+        Assert.That(shot.TickAt(80), Is.EqualTo(30 + 60).Within(4), "bar 1, although the speed changes sharply there");
+        Assert.That(new[] { shot.Step(0), shot.Step(161) }, Is.EqualTo(new[] { 0f, 100f }).Within(0.01f));
+        Assert.That(Enumerable.Range(1, 161).All(t => shot.Step(t) >= shot.Step(t - 1)));
+        Assert.That(shot.Stretches, Has.Count.EqualTo(2));
+        Assert.That(film.Warnings().Single(w => w.Contains("from step 50") && w.Contains("as fast as written")), Is.Not.Null, "100 steps at 7 a second do not fit one bar");
+    }
+
+    [Test]
+    public void The_frame_rate_changes_neither_what_happens_nor_when()
+    {
+        foreach (string json in new[] { TwoParts, ToMusic })
+        {
+            var script = FilmScript.Load(Script(json));
+            Film coarse = new(script, 30), fine = new(script, 60);
+            Assert.That(fine.Frames, Is.EqualTo(2 * coarse.Frames));
+            foreach (int frame in new[] { 20, 59, 70, 88, 100 })
+            {
+                using SKBitmap a = coarse.Draw(frame, 270), b = fine.Draw(2 * frame, 270);
+                Assert.That(a.GetPixelSpan().SequenceEqual(b.GetPixelSpan()), $"frame {frame}");
+            }
+        }
+    }
+
+    [Test]
+    public void Chapters_take_over_films_and_change_them()
+    {
+        string path = Script(TwoParts), folder = Path.GetDirectoryName(path)!;
+        string whole = Path.Combine(Directory.CreateDirectory(Path.Combine(folder, "whole")).FullName, "whole.json");
+        File.WriteAllText(whole, $$"""
+            { "transition": 0.5, "chapters": [
+              { "film": "../film.json", "subtitle": "Shorter", "parts": [{ "to": 60 }, { "label": "changed" }] },
+              { "title": "", "run": "{{Run.Value.Replace('\\', '/')}}", "parts": [{ "to": 100, "speed": 50, "cards": [{ "from": 0, "to": 100, "title": "The end", "text": "Of this", "credits": "Music: nobody" }] }] } ] }
+            """);
+        var script = FilmScript.Load(whole);
+        var first = script.Chapters[0];
+        Assert.That((first.Title, first.Subtitle, first.Parts[0].To, first.Parts[0].Genomes, first.Parts[1].Label, first.Parts[1].From), Is.EqualTo(("Two parts", "Shorter", 60, "gen-00000", "changed", 50)));
+        var film = new Film(script, 10);
+        Assert.That(film.Contents.Select(c => c.Title), Is.EqualTo(new[] { "Two parts", "" }));
+        Assert.That(film.Contents.Last().Second, Is.EqualTo(2.4 + 4 - 2 * 0.5 + 0.25).Within(0.05));
+        Assert.That(Enumerable.Range(0, film.Frames).Select(f => Brightness(film, f)).Skip(5).SkipLast(5).Min(), Is.GreaterThan(0.1));
+        File.WriteAllText(whole, """{ "chapters": [{ "film": "../film.json", "parts": [{}] }] }""");
+        Assert.That(() => FilmScript.Load(whole), Throws.TypeOf<UserError>().With.Message.Contains("changes 1 parts"));
+    }
+
+    [Test]
+    public void Music_is_joined_just_before_its_bars()
+    {
+        var music = FilmScript.Load(Script(ToMusic)).Music!;
+        Assert.That(Studio.Arrange(music, 6.5f), Is.EqualTo("[1:a]asplit=2[copy0][copy1];[copy0]atrim=start=0:end=4.5,asetpts=PTS-STARTPTS[piece0];[copy1]atrim=start=1.4,asetpts=PTS-STARTPTS[piece1];" +
+            "[piece0][piece1]acrossfade=duration=0.1:curve1=qsin:curve2=qsin[join1];[join1]atrim=end=6.5,afade=t=out:start_time=4.5:duration=2[music]"));
     }
 
     [Test]
@@ -216,10 +285,18 @@ public class FilmTests
     [TestCase("""{ "run": "RUN", "parts": [{ "follow": "Bambi" }] }""", "Cannot read \"Bambi\"")]
     [TestCase("""{ "run": "RUN/nowhere", "parts": [{}] }""", "There is no run")]
     [TestCase("""{ "run": "RUN", "parts": [{ "to": 60 }, { "to": 60 }] }""", "longer than two transitions")]
+    [TestCase("""{ "run": "RUN", "parts": [{ "bars": 2 }] }""", "needs \"music\"")]
+    [TestCase("""{ "run": "RUN", "music": { "file": "a", "tempo": 60 }, "parts": [{}] }""", "needs \"bars\"")]
+    [TestCase("""{ "run": "RUN", "music": { "file": "a" }, "parts": [{ "bars": 2 }] }""", "\"tempo\" above 0")]
+    [TestCase("""{ "run": "RUN", "music": { "file": "a", "tempo": 60, "play": [[2, 4]] }, "parts": [{ "bars": 2 }] }""", "first pair starts at 0")]
+    [TestCase("""{ "run": "RUN", "music": { "file": "a", "tempo": 60, "play": [[0, 3]] }, "parts": [{ "bars": 2 }] }""", "take 2 bars, but the music plays 3")]
+    [TestCase("""{ "run": "RUN", "music": { "file": "a", "tempo": 60 }, "parts": [{ "bars": 2, "sync": { "50": 2 } }] }""", "step 50 cannot be shown 2 bars")]
+    [TestCase("""{ "run": "RUN", "parts": [{}], "chapters": [{ "parts": [{}] }] }""", "either \"parts\" or \"chapters\"")]
+    [TestCase("""{ "chapters": [{ "run": "RUN", "parts": [{}] }, { "run": "RUN", "parts": [{ "speed": 0 }] }] }""", "chapter 2: part 1: speed")]
     public void Mistakes_in_a_film_file_are_explained(string json, string message) =>
         Assert.That(() => Command.Film([Script(json), "--out", Make.TemporaryFolder(), "--stills", "1"]), Throws.TypeOf<UserError>().With.Message.Contains(message));
 
-    private static IEnumerable<string> Shipped() => Directory.EnumerateFiles(Path.Combine(AppContext.BaseDirectory, "films"), "*.json").Select(f => Path.GetFileName(f));
+    private static IEnumerable<string> Shipped() => Directory.EnumerateFiles(Path.Combine(AppContext.BaseDirectory, "films"), "*.json", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(Path.Combine(AppContext.BaseDirectory, "films"), f));
 
     [TestCaseSource(nameof(Shipped))]
     public void Shipped_films_are_valid(string file) =>

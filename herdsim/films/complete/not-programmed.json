@@ -1,0 +1,50 @@
+// All nine films as one, cut to music: scenes change on the bars of the song, and what matters most happens on a bar as well.
+// The music is "Stuck In The Air" by The Tower of Light, from the YouTube audio library. Change "file" to where you keep it.
+// Needs the runs of all films in the folder above; each of them names the command.
+{
+  "title": "Not programmed. Evolved.",
+  "transition": 1.3846,
+  "curtain": 1.5,
+  "music": {
+    "file": "D:/tmp/free-music/youtube-audio-library/3-Stuck In The Air - The Tower of Light.mp3",
+    "tempo": 86.66667, "start": 1.536,
+    // The song: 0 rises, 12 is calm, 20 brings the bass, 28 is full, 44 fades out. Every act begins calm and ends full.
+    "play": [[0, 44], [12, 28], [12, 36], [12, 44], [36, 52]]
+  },
+  "chapters": [
+    {
+      "film": "../1-birth-of-a-herd.json",
+      "parts": [
+        {
+          "bars": 4, "from": 100, "to": 790, "speed": 50,
+          "cards": [{ "from": 100, "to": 500, "title": "Not programmed. Evolved.", "text": "Small creatures with brains. In the first generation, every brain is random." }],
+          "captions": [{ "from": 510, "to": 760, "text": "Random brains. Everybody for themselves." }]
+        },
+        { "bars": 4, "from": 150, "to": 750, "captions": [{ "from": 150, "to": 680, "text": "50 generations later, some stay close." }] },
+        { "bars": 4, "from": 150, "to": 750, "captions": [{ "from": 150, "to": 680, "text": "After 150, groups form and last." }] },
+        { "bars": 12, "sync": { "539": 8 } }
+      ]
+    },
+    { "film": "../2-safety-in-numbers.json", "parts": [{ "bars": 12, "sync": { "818": 4 } }] },
+    { "film": "../5-read-your-neighbours.json", "parts": [{ "bars": 12, "sync": { "1640": 6 } }] },
+    { "film": "../6-the-alarm-call.json", "parts": [{ "bars": 12, "sync": { "997": 4 } }] },
+    { "film": "../3-the-stalker.json", "parts": [{ "bars": 12, "from": 0, "sync": { "465": 8 } }] },
+    { "film": "../4-the-pack.json", "parts": [{ "bars": 12, "to": 1640, "sync": { "1225": 8 } }] },
+    { "film": "../7-learning-what-to-eat.json", "parts": [{ "bars": 16, "sync": { "1050": 10 } }] },
+    { "film": "../8-once-bitten.json", "parts": [{ "bars": 12, "sync": { "21": 1 } }] },
+    { "film": "../9-with-and-without.json", "parts": [{ "bars": 4 }, { "bars": 4 }, { "bars": 4 }] },
+    {
+      "title": "",
+      "run": "../../runs/one-world-confusion/seed-109",
+      "parts": [
+        {
+          "bars": 8, "world": 78, "from": 1000, "to": 1560, "speed": 26,
+          "cards": [
+            { "from": 1020, "to": 1330, "title": "Not programmed. Evolved.", "text": "Nobody told them to herd, to hunt together, to warn each other or to learn. Those who did left more offspring." },
+            { "from": 1340, "to": 1550, "credits": "Music: Stuck In The Air, The Tower of Light" }
+          ]
+        }
+      ]
+    }
+  ]
+}

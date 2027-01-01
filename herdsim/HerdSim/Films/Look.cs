@@ -8,7 +8,7 @@ internal static class Look
 {
     public static readonly SKColor Prey = SKColor.Parse("#3d9bff"), Predator = SKColor.Parse("#f45f22"), Poison = SKColor.Parse("#e052b8"), Food = SKColor.Parse("#22b573"),
         Calm = SKColor.Parse("#1d4f8a"), Running = SKColor.Parse("#6fc0ff"), Learned = SKColor.Parse("#ffd34d");
-    public static readonly SKColor White = SKColors.White, Text = SKColor.Parse("#e8eaed"), Quiet = SKColor.Parse("#8b9199"), Faint = SKColor.Parse("#2b3036"),
+    public static readonly SKColor White = SKColors.White, Text = SKColor.Parse("#e8eaed"), Soft = SKColor.Parse("#b4b9c0"), Quiet = SKColor.Parse("#8b9199"), Faint = SKColor.Parse("#2b3036"),
         Rock = SKColor.Parse("#0b0d10"), RockEdge = SKColor.Parse("#3a424b");
 
     private static readonly SKTypeface Light = SKTypeface.FromFamilyName("Segoe UI Semilight") ?? SKTypeface.Default;

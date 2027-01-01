@@ -22,7 +22,7 @@
     <!-- The shipped recipes, sweeps and films are tested too. -->
     <None Include="..\recipes\*.json" LinkBase="recipes" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\sweeps\*.json" LinkBase="sweeps" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\films\*.json" LinkBase="films" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\films\**\*.json" LinkBase="films" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

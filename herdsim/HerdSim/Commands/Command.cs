@@ -40,6 +40,7 @@ public static class Command
               --fps 60  --height 1080
               --stills 12                only one picture with this many moments, to check a film quickly
               --at 12.5,30               only these seconds, in full size
+              --no-frames                only the video, without saving its frames
           herdsim check <recipe.json>    validate a recipe and print it with all settings filled in
               --set name=value
 
@@ -165,7 +166,7 @@ public static class Command
 
     public static void Film(string[] words)
     {
-        var a = new Arguments(words, ["out", "fps", "height", "stills", "at", "threads"], []);
+        var a = new Arguments(words, ["out", "fps", "height", "stills", "at", "threads"], ["no-frames"]);
         string path = a.Single("film file");
         var files = Directory.Exists(path) ? [.. Directory.EnumerateFiles(path, "*.json").Order()] : new List<string> { path };
         if (files.Count == 0) throw new UserError($"No film files in {path}");
@@ -178,7 +179,7 @@ public static class Command
             Film film;
             try { film = new Film(FilmScript.Load(file), fps); }
             catch (UserError e) when (!e.Message.StartsWith(file)) { throw new UserError($"{file}: {e.Message}"); }
-            foreach (string hasty in film.HastyCaptions()) Console.WriteLine($"{name}: {hasty}");
+            foreach (string warning in film.Warnings()) Console.WriteLine($"{name}: {warning}");
             if (a.Text("at") is { } moments)
             {
                 foreach (string moment in moments.Split(','))
@@ -192,10 +193,13 @@ public static class Command
             }
             else
             {
-                Studio.SaveFrames(film, target, height, parallel);
-                bool video = Studio.Encode(target, $"{target}.mp4", fps, threads);
+                bool keep = !a.Has("no-frames");
+                if (keep) Studio.SaveFrames(film, target, height, parallel);
+                bool video = keep ? Studio.Encode(film, target, $"{target}.mp4", fps, threads) : Studio.Stream(film, $"{target}.mp4", fps, height, threads);
                 Console.WriteLine(video ? $"{target}.mp4: {film.Seconds:0.0} s, {film.Frames} frames"
-                    : $"{film.Frames} frames in {target}. To make a video, install ffmpeg and repeat this, or run:\nffmpeg {string.Join(' ', Studio.Arguments(target, $"{target}.mp4", fps, threads).Select(w => w.Contains(' ') ? $"\"{w}\"" : w))}");
+                    : $"{(keep ? $"{film.Frames} frames in {target}. " : "")}To make a video, install ffmpeg and repeat this.");
+                if (film.Contents.Count() > 1)
+                    foreach (var (second, title) in film.Contents) Console.WriteLine($"{(int)second / 60}:{(int)second % 60:00} {(title.Length > 0 ? title : "End")}");
             }
         }
     }

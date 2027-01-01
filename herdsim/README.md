@@ -178,6 +178,38 @@ quick way to try out changes.
 - Charts show `lines` or `events` over a life (see [Measures.cs](HerdSim/Films/Measures.cs)), or with `generations` a column of
   `metrics.csv`. [FilmScript.cs](HerdSim/Films/FilmScript.cs) explains every setting.
 
+### A complete video with music
+
+[films/complete/not-programmed.json](films/complete/not-programmed.json) joins all films into one of six minutes and cuts it to a
+song:
+
+```powershell
+dotnet run -c Release --project HerdSim -- film films/complete/not-programmed.json --fps 30 --no-frames
+dotnet run -c Release --project HerdSim -- film films/complete/not-programmed.json --height 2160 --no-frames    # 4K, 60 frames per second
+```
+
+```jsonc
+{
+  "music": { "file": "song.mp3", "tempo": 86.66667, "start": 1.536, "play": [[0, 44], [12, 52]] },
+  "chapters": [
+    { "film": "../1-birth-of-a-herd.json", "parts": [{ "bars": 4 }, { "bars": 4 }, { "bars": 4 }, { "bars": 12, "sync": { "539": 8 } }] },
+    { "title": "", "run": "../../runs/herding/seed-4", "parts": [{ "bars": 8, "cards": [{ "from": 20, "to": 300, "title": "The end" }] }] }
+  ]
+}
+```
+
+- `chapters` take the place of `parts`. A chapter takes over a whole film with `film`; whatever else it says changes that film, part
+  by part. Chapters have their own title and legend, and the command prints when each one begins.
+- With `music` the bars of the song are the clock. `start` is the second at which bar 0 begins. Every part gets a length in `bars`,
+  and its speed is scaled to fit; the middle of each transition falls on a bar line. `sync` puts decisive steps on a bar: here step
+  539 is shown eight bars after the part begins.
+- `play` arranges the song: up to bar 44, then again from bar 12. Jumps sound natural between bars where the chords change.
+- `cards` are large texts in the middle, for the beginning and the end.
+- `--no-frames` sends the pictures straight to ffmpeg. In 4K the frames would fill tens of gigabytes.
+
+The frame rate only decides how often a film looks at its world. Worlds are recorded in simulation steps before anything is drawn and
+positions between two steps are interpolated, so 30 and 60 frames per second show the same lives at the same moments.
+
 `scout runs/alarm-calls/seed-37 --for hiding` prints worlds, creatures and steps to start from. What it finds are the clearest of
 many worlds, not typical ones; how common a behaviour is, only the assays tell.
 

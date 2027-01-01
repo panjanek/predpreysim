@@ -41,24 +41,97 @@ public static class Studio
         Drawing.Save(sheet, path);
     }
 
-    /// <summary>Turns frames into a video. Returns false if ffmpeg is not installed.</summary>
-    public static bool Encode(string frames, string video, int fps, int threads)
+    /// <summary>Turns saved frames into a video. Returns false if ffmpeg is not installed.</summary>
+    public static bool Encode(Film film, string frames, string video, int fps, int threads) =>
+        Run(Arguments(["-framerate", Text(fps), "-i", Path.Combine(frames, "frame-%05d.png")], film, video, threads), null);
+
+    /// <summary>Draws a video without saving its frames. Returns false if ffmpeg is not installed.</summary>
+    public static bool Stream(Film film, string video, int fps, int height, int threads)
     {
-        var start = new ProcessStartInfo("ffmpeg", Arguments(frames, video, fps, threads)) { UseShellExecute = false };
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(video))!);
+        int drawing = Math.Max(1, threads * 2 / 3), encoding = Math.Max(1, threads - drawing);
+        using var first = film.Draw(0, height);
+        return Run(Arguments(["-f", "rawvideo", "-pixel_format", first.ColorType == SKColorType.Bgra8888 ? "bgra" : "rgba", "-video_size", $"{first.Width}x{first.Height}", "-framerate", Text(fps), "-i", "-"],
+            film, video, encoding), input =>
+        {
+            var parallel = new ParallelOptions { MaxDegreeOfParallelism = drawing };
+            var writing = Task.CompletedTask;
+            for (int start = 0; start < film.Frames; start += 2 * drawing)
+            {
+                var batch = new SKBitmap[Math.Min(2 * drawing, film.Frames - start)];
+                int from = start;
+                Parallel.For(0, batch.Length, parallel, i => batch[i] = film.Draw(from + i, height));
+                writing.GetAwaiter().GetResult(); // the next frames are drawn while the last ones are written
+                writing = Task.Run(() =>
+                {
+                    foreach (var frame in batch)
+                    {
+                        input.Write(frame.GetPixelSpan());
+                        frame.Dispose();
+                    }
+                });
+            }
+            writing.GetAwaiter().GetResult();
+        });
+    }
+
+    private static bool Run(string[] arguments, Action<Stream>? feed)
+    {
+        var start = new ProcessStartInfo("ffmpeg", arguments) { UseShellExecute = false, RedirectStandardInput = feed is not null };
         try
         {
             using var ffmpeg = Process.Start(start)!;
+            try
+            {
+                feed?.Invoke(ffmpeg.StandardInput.BaseStream);
+                if (feed is not null) ffmpeg.StandardInput.Close();
+            }
+            catch (IOException) { } // ffmpeg gave up and says why
             ffmpeg.WaitForExit();
-            return ffmpeg.ExitCode == 0 ? true : throw new UserError($"ffmpeg failed on {frames}.");
+            return ffmpeg.ExitCode == 0 ? true : throw new UserError("ffmpeg failed.");
         }
         catch (Win32Exception) { return false; }
     }
 
-    public static string[] Arguments(string frames, string video, int fps, int threads) =>
-    [
-        "-loglevel", "error", "-y", "-threads", threads.ToString(CultureInfo.InvariantCulture), "-framerate", fps.ToString(CultureInfo.InvariantCulture),
-        "-i", Path.Combine(frames, "frame-%05d.png"), "-c:v", "libx264", "-crf", "17", "-pix_fmt", "yuv420p", "-movflags", "+faststart", video,
-    ];
+    /// <param name="pictures">What ffmpeg should read the frames from.</param>
+    public static string[] Arguments(string[] pictures, Film film, string video, int threads)
+    {
+        var words = new List<string> { "-loglevel", "error", "-y", "-threads", Text(threads) };
+        words.AddRange(pictures);
+        if (film.Music is { } music)
+        {
+            if (!File.Exists(music.File)) throw new UserError($"The music is not there: {music.File}");
+            words.AddRange(["-i", music.File, "-filter_complex", Arrange(music, film.Seconds), "-map", "0:v", "-map", "[music]", "-c:a", "aac", "-b:a", "320k", "-ar", "48000"]);
+        }
+        // Players take HD videos for bt709, so the colours must be converted and labelled that way.
+        words.AddRange(["-vf", "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
+            "-c:v", "libx264", "-crf", "17", "-movflags", "+faststart", video]);
+        return [.. words];
+    }
+
+    /// <summary>Joins the bars to play. A new piece fades in just before its first beat, so that the beat itself is untouched.</summary>
+    internal static string Arrange(MusicScript music, float seconds)
+    {
+        const double join = 0.1, end = 2;
+        int pieces = Math.Max(1, music.Play.Length);
+        string At(double bar) => Text(music.Start + bar * music.Bar);
+        var filter = new List<string> { $"[1:a]asplit={pieces}{string.Concat(Enumerable.Range(0, pieces).Select(k => $"[copy{k}]"))}" };
+        for (int k = 0; k < pieces; k++)
+        {
+            string from = k == 0 ? "0" : Text(music.Start + music.Play[k][0] * music.Bar - join), to = k == pieces - 1 ? "" : $":end={At(music.Play[k][1])}";
+            filter.Add($"[copy{k}]atrim=start={from}{to},asetpts=PTS-STARTPTS[piece{k}]");
+        }
+        string last = "piece0";
+        for (int k = 1; k < pieces; k++)
+        {
+            filter.Add($"[{last}][piece{k}]acrossfade=duration={Text(join)}:curve1=qsin:curve2=qsin[join{k}]");
+            last = $"join{k}";
+        }
+        filter.Add($"[{last}]atrim=end={Text(seconds)},afade=t=out:start_time={Text(Math.Max(0, seconds - end))}:duration={Text(end)}[music]");
+        return string.Join(";", filter);
+    }
+
+    private static string Text(double number) => number.ToString("0.######", CultureInfo.InvariantCulture);
 
     private static void Save(Film film, int frame, int height, string path)
     {

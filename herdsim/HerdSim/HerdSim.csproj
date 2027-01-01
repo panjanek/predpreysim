@@ -16,4 +16,8 @@
     <PackageReference Include="SkiaSharp" Version="4.159.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="HerdSim.Tests" />
+  </ItemGroup>
+
 </Project>

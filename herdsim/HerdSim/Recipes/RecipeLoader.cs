@@ -94,7 +94,7 @@ public static class RecipeLoader
     }
 
     /// <summary>Objects merge key by key; anything else, lists included, is replaced.</summary>
-    private static void Merge(JsonObject target, JsonObject source)
+    public static void Merge(JsonObject target, JsonObject source)
     {
         foreach (var (key, value) in source)
         {

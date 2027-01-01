@@ -1,0 +1,24 @@
+// Needs: herdsim run recipes/alarm-calls.json --seeds 37
+{
+  "title": "The alarm call",
+  "subtitle": "Prey can call on purpose. Calling costs energy, and nothing in the program says what a call means.",
+  "run": "../runs/alarm-calls/seed-37",
+  "parts": [
+    {
+      // Grazes until step 997, hides on a call, sees the predator only at 1076, after it has passed within 8 units.
+      "world": 78, "follow": "prey 5",
+      "from": 640, "to": 1560,
+      "speed": { "640": 40, "900": 36, "985": 14, "1020": 11, "1090": 11, "1160": 24, "1300": 40 },
+      "height": { "640": 404, "720": 404, "960": 170, "1180": 170, "1400": 404 },
+      "captions": [
+        { "from": 660, "to": 880, "text": "Prey see only what is in front of them. In hiding they are safe, but cannot eat." },
+        { "from": 1000, "to": 1046, "text": "This one hears a call and hides, without having seen anything." },
+        { "from": 1050, "to": 1074, "text": "The predator passes by." },
+        { "from": 1077, "to": 1108, "text": "Now it sees the predator itself, and calls." },
+        { "from": 1120, "to": 1250, "text": "Its rules evolved: a call heard stops it, danger in sight makes it call." },
+        { "from": 1330, "to": 1540, "text": "For deaf prey, the risk of being caught is four times as high." }
+      ],
+      "charts": [{ "title": "prey, of 32", "lines": ["calling", "hiding"], "from": 640, "to": 1560 }]
+    }
+  ]
+}

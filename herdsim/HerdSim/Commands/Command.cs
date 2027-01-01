@@ -1,4 +1,6 @@
+using System.Globalization;
 using HerdSim.Evolution;
+using HerdSim.Films;
 using HerdSim.Output;
 using HerdSim.Recipes;
 
@@ -28,11 +30,21 @@ public static class Command
               --genomes final            or a checkpoint such as gen-00100
               --out <folder>             default: <run folder>/frames
               --steps 800  --every 2  --size 720  --world 1
+          herdsim scout <run folder>     find creatures and moments worth filming: the clearest of many worlds, not typical ones
+              --for stalking             one behaviour (default: all that the recipe allows):
+                                         herding, bolting, hiding, stalking, packs, learning, tasting
+              --genomes final  --worlds 100  --best 3
+          herdsim film <film.json>       a film of evolved creatures, or of all film files in a folder: PNG frames and, if
+                                         ffmpeg is installed, mp4
+              --out <folder>             default: runs/films
+              --fps 60  --height 1080
+              --stills 12                only one picture with this many moments, to check a film quickly
+              --at 12.5,30               only these seconds, in full size
           herdsim check <recipe.json>    validate a recipe and print it with all settings filled in
               --set name=value
 
         For run and sweep: --threads <n> cores to use (default all), --jobs <n> runs at the same time, --overwrite.
-        assay and duel also take --threads.
+        assay, duel, scout and film also take --threads.
         """;
 
     public static void Run(string[] words)
@@ -132,6 +144,60 @@ public static class Command
             a.Number("steps", recipe.World.Steps), Math.Max(1, a.Number("every", 2)), Math.Clamp(a.Number("size", 720), 100, 4000), a.Number("world", 1));
         Console.WriteLine($"{frames} frames in {output}");
         Console.WriteLine($"ffmpeg -framerate 25 -i \"{Path.Combine(output, "frame-%05d.png")}\" -c:v libx264 -pix_fmt yuv420p \"{Path.Combine(folder.Location, which + ".mp4")}\"");
+    }
+
+    public static void Scout(string[] words)
+    {
+        var a = new Arguments(words, ["for", "genomes", "worlds", "best", "threads"], []);
+        var (_, recipe, genomes) = Evolved(a, new RunFolder(a.Single("run folder")));
+        var quarries = Films.Scout.Quarries.Where(q => q.Possible(recipe)).ToList();
+        if (a.Text("for") is { } name)
+            quarries = [quarries.Find(q => q.Name == name) ?? throw new UserError($"Cannot look for \"{name}\" in this run. Possible: {string.Join(", ", quarries.Select(q => q.Name))}")];
+        foreach (var quarry in quarries)
+        {
+            Console.WriteLine($"{quarry.Name}: {quarry.Description}");
+            var finds = Films.Scout.Search(recipe, genomes, quarry, Math.Max(1, a.Number("worlds", 100)), Math.Max(1, a.Number("best", 3)), new ParallelOptions { MaxDegreeOfParallelism = Cores(a) });
+            foreach (var f in finds)
+                Console.WriteLine($"  \"world\": {f.World}, \"follow\": \"{f.Creature}\", step {f.Step}: {f.Note}");
+            if (finds.Count == 0) Console.WriteLine("  nothing found");
+        }
+    }
+
+    public static void Film(string[] words)
+    {
+        var a = new Arguments(words, ["out", "fps", "height", "stills", "at", "threads"], []);
+        string path = a.Single("film file");
+        var files = Directory.Exists(path) ? [.. Directory.EnumerateFiles(path, "*.json").Order()] : new List<string> { path };
+        if (files.Count == 0) throw new UserError($"No film files in {path}");
+        string output = a.Text("out") ?? Path.Combine("runs", "films");
+        int fps = Math.Clamp(a.Number("fps", 60), 1, 240), height = Math.Clamp(a.Number("height", 1080), 90, 4320), threads = Cores(a);
+        var parallel = new ParallelOptions { MaxDegreeOfParallelism = threads };
+        foreach (string file in files)
+        {
+            string name = Path.GetFileNameWithoutExtension(file), target = Path.Combine(output, name);
+            Film film;
+            try { film = new Film(FilmScript.Load(file), fps); }
+            catch (UserError e) when (!e.Message.StartsWith(file)) { throw new UserError($"{file}: {e.Message}"); }
+            foreach (string hasty in film.HastyCaptions()) Console.WriteLine($"{name}: {hasty}");
+            if (a.Text("at") is { } moments)
+            {
+                foreach (string moment in moments.Split(','))
+                    Studio.SaveStill(film, fps, float.TryParse(moment, CultureInfo.InvariantCulture, out float second) ? second : throw new UserError($"Cannot read --at \"{moments}\". Use for example 12.5,30."), height, $"{target}-{moment}s.png");
+                Console.WriteLine($"{target}-...s.png");
+            }
+            else if (a.Number("stills", 0) is > 0 and var count)
+            {
+                Studio.SaveContactSheet(film, fps, count, $"{target}-stills.png", parallel);
+                Console.WriteLine($"{target}-stills.png: {film.Seconds:0.0} s");
+            }
+            else
+            {
+                Studio.SaveFrames(film, target, height, parallel);
+                bool video = Studio.Encode(target, $"{target}.mp4", fps, threads);
+                Console.WriteLine(video ? $"{target}.mp4: {film.Seconds:0.0} s, {film.Frames} frames"
+                    : $"{film.Frames} frames in {target}. To make a video, install ffmpeg and repeat this, or run:\nffmpeg {string.Join(' ', Studio.Arguments(target, $"{target}.mp4", fps, threads).Select(w => w.Contains(' ') ? $"\"{w}\"" : w))}");
+            }
+        }
     }
 
     public static void Check(string[] words)

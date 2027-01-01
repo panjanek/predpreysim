@@ -1,0 +1,40 @@
+// The same world in four generations of one evolution.
+// Needs: herdsim run recipes/herding.json --seeds 4
+{
+  "title": "Birth of a herd",
+  "subtitle": "The same world, seen in different generations of one evolution.",
+  "run": "../runs/herding/seed-4",
+  "parts": [
+    {
+      "genomes": "gen-00000", "world": 12,
+      "from": 250, "to": 634, "speed": 55,
+      "captions": [{ "from": 278, "to": 590, "text": "Random brains. Everybody for themselves." }],
+      "charts": [{ "title": "crowding, 1 = by chance", "generations": "preyDensity", "max": 10 }]
+    },
+    {
+      "genomes": "gen-00050", "world": 12,
+      "from": 250, "to": 634, "speed": 55,
+      "captions": [{ "from": 250, "to": 634, "text": "50 generations later, some stay close." }],
+      "charts": [{ "title": "crowding, 1 = by chance", "generations": "preyDensity", "max": 10 }]
+    },
+    {
+      "genomes": "gen-00150", "world": 12,
+      "from": 250, "to": 634, "speed": 55,
+      "captions": [{ "from": 250, "to": 634, "text": "After 150, groups form and last." }],
+      "charts": [{ "title": "crowding, 1 = by chance", "generations": "preyDensity", "max": 10 }]
+    },
+    {
+      "world": 12,
+      "follow": "prey 1", "camera": "herd",
+      "from": 20, "to": 768,
+      "speed": { "20": 40, "300": 30, "624": 24 },
+      "height": { "20": 404, "230": 404, "418": 165, "648": 165, "744": 300 },
+      "captions": [
+        { "from": 20, "to": 270, "text": "After 250, they find each other soon after birth." },
+        { "from": 315, "to": 500, "text": "This one stays in the middle. It was never told to: nothing in the program rewards herds." },
+        { "from": 526, "to": 720, "text": "Its brain follows the others (blue) and hears their alarm when somebody sees a predator." }
+      ],
+      "charts": [{ "title": "crowding, 1 = by chance", "generations": "preyDensity", "max": 10 }]
+    }
+  ]
+}

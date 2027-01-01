@@ -1,0 +1,24 @@
+// Needs: herdsim run recipes/warning-colours.json --seeds 510
+{
+  "title": "Once bitten",
+  "subtitle": "Half of the prey are poisonous. They evolved a look of their own, but what it means every predator has to find out.",
+  "run": "../runs/warning-colours/seed-510",
+  "parts": [
+    {
+      "world": 84, "follow": "predator 5",
+      "from": 0, "to": 1199,
+      "speed": { "0": 10, "77": 12, "192": 34, "1199": 38 },
+      "height": { "0": 400, "5": 380, "31": 140, "129": 140, "328": 200, "1199": 220 },
+      "captions": [
+        { "from": 5, "to": 65, "text": "A young predator bites the first prey it meets: poison." },
+        { "from": 90, "to": 328, "text": "That one bite changes its brain (yellow)." },
+        { "from": 397, "to": 714, "text": "From now on it passes by the pink ones." },
+        { "from": 787, "to": 1162, "text": "That is why warning colours pay: far fewer poisonous prey are killed." }
+      ],
+      "charts": [
+        { "title": "every bite: harmless or poisonous", "events": "bites" },
+        { "title": "killed", "lines": ["harmlessKilled", "poisonousKilled"] }
+      ]
+    }
+  ]
+}

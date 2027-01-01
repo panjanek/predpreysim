@@ -34,6 +34,7 @@ public sealed partial class Arena
         bool good = IsGood(item);
         Earn(prey, good ? _recipe.Food.ItemEnergy : -_recipe.Food.Poison);
         if (!HasPoison) return;
+        LatestMeals.Add(new Meal(prey, good));
         _reward[prey] = good ? 1 : -1;
         (IsFirstKind(item) ? _taste : _otherTaste)[prey] = _reward[prey];
         Tally[good ? Count.GoodEaten : Count.PoisonEaten]++;

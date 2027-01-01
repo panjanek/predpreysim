@@ -77,7 +77,9 @@ public sealed partial class Arena
             int victim = FindVictim(i, found, out int crowd);
             if (victim < 0) continue;
             Tally[Count.Attacks]++;
-            if (_rng.Chance(SuccessChance(victim, crowd, found)) && Bite(i, victim))
+            bool hit = _rng.Chance(SuccessChance(victim, crowd, found)), deadly = hit && Bite(i, victim);
+            LatestAttacks.Add(new Attack(i, victim, X[victim], Y[victim], deadly ? Outcome.Kill : hit ? Outcome.Wound : Outcome.Miss));
+            if (deadly)
             {
                 Kill(i, victim, found);
                 Busy[i] = _recipe.Attack.HandlingSteps;
@@ -147,7 +149,6 @@ public sealed partial class Arena
         float x = X[victim], y = Y[victim];
         Tally[Count.Kills]++;
         if (IsPoisonous(victim)) Tally[Count.PoisonousKills]++;
-        LatestKills.Add((x, y));
 
         if (Surround(x, y, attack.AssistRadius, found).Predators > 1)
             Tally[Count.SharedHunts]++;

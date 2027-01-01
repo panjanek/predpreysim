@@ -1,0 +1,43 @@
+// The same worlds twice. The worlds are typical: catches and crowding are close to the average of 80 worlds on both sides.
+// Needs: herdsim run recipes/one-world-confusion.json --seeds 109
+//        herdsim run recipes/one-world-long-lives.json --seeds 109
+//        herdsim run recipes/alarm-calls.json --seeds 37
+{
+  "title": "With and without",
+  "subtitle": "The same creatures in the same world, twice. On the right, one ability is taken away.",
+  "parts": [
+    {
+      "run": "../runs/one-world-confusion/seed-109", "world": 18,
+      "from": 100, "to": 1250, "speed": { "100": 50, "1250": 85 },
+      "label": "prey see each other",
+      "beside": { "label": "prey cannot see each other", "without": { "preyBlindToEachOther": true } },
+      "captions": [
+        { "from": 130, "to": 480, "text": "Without seeing each other, prey cannot form herds." },
+        { "from": 560, "to": 1150, "text": "Alone, almost three times as many are caught." }
+      ],
+      "charts": [{ "title": "prey caught", "lines": ["kills"] }]
+    },
+    {
+      "run": "../runs/one-world-long-lives/seed-109", "world": 80,
+      "from": 100, "to": 1400, "speed": { "100": 50, "1400": 110 },
+      "label": "the pack sees each other",
+      "beside": { "label": "the pack cannot see each other", "without": { "predatorsBlindToEachOther": true } },
+      "captions": [
+        { "from": 130, "to": 480, "text": "These prey survive a single bite, so predators must strike together." },
+        { "from": 560, "to": 1150, "text": "Without seeing each other, they go hungry." }
+      ],
+      "charts": [{ "title": "prey caught", "lines": ["kills"] }]
+    },
+    {
+      "run": "../runs/alarm-calls/seed-37", "world": 60,
+      "from": 100, "to": 1400, "speed": { "100": 50, "1400": 110 },
+      "label": "prey hear alarm calls",
+      "beside": { "label": "deaf prey", "without": { "deaf": true } },
+      "captions": [
+        { "from": 130, "to": 480, "text": "Whoever hears an alarm call hides." },
+        { "from": 560, "to": 1150, "text": "Of deaf prey, three times as many are caught." }
+      ],
+      "charts": [{ "title": "prey caught", "lines": ["kills"] }]
+    }
+  ]
+}

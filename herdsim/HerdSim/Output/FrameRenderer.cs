@@ -1,4 +1,3 @@
-using HerdSim.Brains;
 using HerdSim.Evolution;
 using HerdSim.Recipes;
 using HerdSim.Simulation;
@@ -27,14 +26,8 @@ public static class FrameRenderer
 
     private static (Arena Arena, List<Frame> Frames) Record(Recipe recipe, Genomes genomes, int steps, int every, int world)
     {
-        var rng = new Rng(Rng.Seed(recipe.Seed, world, 555));
-        static int Evolving(SpeciesRecipe species, float[][] pool) => pool.Length == 0 ? 0 : species.Count - species.Scripted;
-        static float[]?[] Fill(SpeciesRecipe species, float[][] pool, int[] seats) => [.. Enumerable.Repeat<float[]?>(null, species.Scripted), .. seats.Select(s => pool[s])];
-        var prey = Breeding.ComposePrey(recipe, 1, Evolving(recipe.Prey, genomes.Prey), genomes.Prey.Length, ref rng)[0];
-        var predators = Breeding.Compose(1, Evolving(recipe.Predator, genomes.Predators), genomes.Predators.Length, recipe.Predator.Grouping, recipe.Predator.FamilySize, ref rng)[0];
-        var cast = new Cast(Brain.ForPrey(recipe), Brain.ForPredators(recipe), Fill(recipe.Prey, genomes.Prey, prey), Fill(recipe.Predator, genomes.Predators, predators));
         bool continuous = recipe.Evolution.Mode == EvolutionMode.Continuous;
-        var arena = new Arena(recipe, cast, Rng.Seed(recipe.Seed, world, 556), continuous: continuous);
+        var arena = Replay.World(recipe, genomes, world);
 
         var frames = new List<Frame>();
         var kills = new List<(int Step, float X, float Y)>();
@@ -47,7 +40,7 @@ public static class FrameRenderer
                     [.. Enumerable.Range(0, recipe.Food.Items).Select(i => (arena.ItemX[i], arena.ItemY[i], arena.IsGood(i)))],
                     [.. kills.Where(k => t - k.Step < KillMarkSteps).Select(k => (k.X, k.Y))]));
             arena.Step();
-            kills.AddRange(arena.LatestKills.Select(k => (t, k.X, k.Y)));
+            kills.AddRange(arena.LatestAttacks.Where(a => a.Outcome == Outcome.Kill).Select(a => (t, a.X, a.Y)));
         }
         return (arena, frames);
     }

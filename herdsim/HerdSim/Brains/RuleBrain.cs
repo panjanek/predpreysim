@@ -80,6 +80,27 @@ public sealed class RuleBrain(bool motionSenses = false) : IBrain
         actions[Actions.Signal] = MathF.Tanh(g[16] + g[17] * threat + g[18] * neighbour + g[19] * heard);
     }
 
+    /// <summary>What each sense adds to speed and to calling, before squashing, for showing a creature at work.</summary>
+    public (string Sense, float Speed, float Call)[] Explain(ReadOnlySpan<float> g, ReadOnlySpan<float> s)
+    {
+        static float Strongest(ReadOnlySpan<float> senses, int eye)
+        {
+            float most = 0;
+            foreach (float v in senses.Slice(eye, Senses.Sectors)) most = MathF.Max(most, v);
+            return most;
+        }
+        float target = Strongest(s, Senses.Target), neighbour = Strongest(s, Senses.Neighbour), threat = Strongest(s, Senses.Threat), heard = s[Senses.Hearing];
+        (string, float, float)[] basic =
+        [
+            ("habit", g[11], g[16]), ("food", g[12] * target, 0), ("danger", g[14] * threat, g[17] * threat),
+            ("calls heard", g[15] * heard, g[19] * heard), ("others", g[13] * neighbour, g[18] * neighbour),
+        ];
+        return !motionSenses ? basic :
+        [
+            .. basic, ("their pace", g[20] * Strongest(s, Senses.Motion), 0), ("nearest", g[23] * s[Senses.Focus], 0), ("stamina", g[24] * s[Senses.Stamina], 0),
+        ];
+    }
+
     public void Cross(Span<float> child, ReadOnlySpan<float> other, ref Rng rng)
     {
         for (int i = 0; i < child.Length; i++)

@@ -1,0 +1,24 @@
+// Needs: herdsim run recipes/one-world-confusion.json --seeds 109
+{
+  "title": "Safety in numbers",
+  "subtitle": "A crowd confuses predators: the more prey around them, the more often they miss.",
+  "run": "../runs/one-world-confusion/seed-109",
+  "parts": [
+    {
+      "world": 78, "follow": "prey 16", "camera": "herd",
+      "from": 300, "to": 1892,
+      "speed": { "300": 50, "750": 40, "1022": 28, "1533": 45 },
+      "height": { "300": 404, "541": 404, "790": 170, "1358": 150, "1713": 330 },
+      "captions": [
+        { "from": 350, "to": 669, "text": "Four predators hunt as a pack. The prey stay together." },
+        { "from": 750, "to": 1022, "text": "Among three prey, one bite in nine succeeds. In a bigger crowd, hardly any." },
+        { "from": 1079, "to": 1444, "text": "So the best place is in the middle of the others." },
+        { "from": 1533, "to": 1848, "text": "Evolution found this by itself, in 350 generations." }
+      ],
+      "charts": [
+        { "title": "bites", "lines": ["failedBites", "kills"] },
+        { "title": "neighbours of this prey", "lines": ["neighbours"], "max": 18 }
+      ]
+    }
+  ]
+}

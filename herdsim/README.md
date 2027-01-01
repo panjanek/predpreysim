@@ -2,7 +2,7 @@
 
 A command-line simulator that evolves predators and prey from random brains and measures whether herd behaviour
 appears: prey staying together, warning each other or fleeing together, predators stalking, hunting in packs or
-surrounding prey. Both can also learn during their lives, and prey can evolve warning colours and mimicry. It has no window. It writes numbers for analysis and PNG frames for video.
+surrounding prey. Both can also learn during their lives, and prey can evolve warning colours and mimicry. It has no window. It writes numbers for analysis, PNG frames and films.
 
 It is a separate program from the GUI application in `src/`, which inspired it; they share no code.
 
@@ -20,7 +20,7 @@ dotnet test -c Release
 ```
 
 A run of `herding.json` takes about 20 seconds on 16 cores. `render` prints the ffmpeg command that turns the frames
-into a video.
+into a video; `film` (below) makes the video itself if ffmpeg is installed.
 
 ## Commands
 
@@ -32,6 +32,8 @@ into a video.
 | `assay <run>` | Repeats the assays (below) with more worlds, for tighter intervals; `--genomes gen-00100` tests an earlier generation. |
 | `duel <folder>` | Pits predators of every saved generation against prey of every saved generation, in one run or in every run of a folder. Shows whether both species improve or go round in circles, which a steady catch hides. |
 | `render <run>` | PNG frames of the evolved creatures; `--genomes gen-00100` shows an earlier generation. |
+| `scout <run>` | Searches many worlds of a run for the clearest examples of a behaviour, as a start for a film. |
+| `film <film.json>` | Turns a film file into a video with slow motion, a camera that follows a creature, its brain at work, captions and charts. |
 | `check <recipe.json>` | Validates a recipe and prints it with every setting filled in. |
 
 `herdsim help` lists all options. Results go to `runs/`, which git ignores. A finished run is never replaced unless
@@ -138,6 +140,46 @@ without memory (`preyForget`, `predatorsForget`) or without memory and learning 
 are creatures worth that know nothing of their own past?
 They show whether a behaviour really protects, which density alone cannot. Continuous worlds first settle for four
 epochs. Judge results by several seeds: single runs vary a lot.
+
+## Films
+
+`render` shows a world as it is. `film` tells a story about it: [films/](films) holds nine, each with the command that
+evolves its creatures. `film films` makes them all in `runs/films`; `--stills 12` draws only an overview picture, which is the
+quick way to try out changes.
+
+```jsonc
+{
+  "title": "The pack",
+  "run": "../runs/one-world-long-lives/seed-109",   // relative to this file
+  "parts": [
+    {
+      "world": 69, "follow": "predator 1",
+      "from": 640, "to": 1918,
+      "speed": { "1010": 34, "1082": 14, "1239": 34 },
+      "height": { "759": 404, "1082": 140 },
+      "captions": [{ "from": 942, "to": 1096, "text": "They wait for each other." }],
+      "charts": [{ "title": "prey caught", "lines": ["kills"] }]
+    }
+  ]
+}
+```
+
+- All times are simulation steps, so captions, zoom and slow motion stay on their events when the speed changes. `speed` is in
+  steps per second, `height` is how much of the world fits on the screen. Both are a number or values at certain steps with
+  smooth changes in between.
+- Without `follow` the camera shows the whole world. `"camera": "herd"` keeps the group around the creature in the middle.
+- In close shots the brain of the creature appears: a network with what flows through it and, in yellow, what it learned in this
+  life, or for rule brains what each sense adds to speed and calling. `"brain": false` hides it.
+- A part can show another run, world or generation (`"genomes": "gen-00050"`). Parts dissolve into each other for `transition`
+  seconds while both keep playing. If they show the same kind of world they share one camera, so only the creatures change.
+- `"beside": { "label": "deaf prey", "without": { "deaf": true } }` shows the same world a second time without an ability. The
+  abilities are those of the assays, see `Handicap` in [Arena.cs](HerdSim/Simulation/Arena.cs).
+- `"preyColors": "alertness"` shows who is calm, who runs and who sees a predator.
+- Charts show `lines` or `events` over a life (see [Measures.cs](HerdSim/Films/Measures.cs)), or with `generations` a column of
+  `metrics.csv`. [FilmScript.cs](HerdSim/Films/FilmScript.cs) explains every setting.
+
+`scout runs/alarm-calls/seed-37 --for hiding` prints worlds, creatures and steps to start from. What it finds are the clearest of
+many worlds, not typical ones; how common a behaviour is, only the assays tell.
 
 ## Findings so far
 
@@ -651,3 +693,4 @@ during life:
 - `HerdSim/Brains`: what brains receive and control, and the two brain types. A new creature model implements `IBrain`.
 - `HerdSim/Evolution`: breeding, evaluation, generational and continuous evolution, assays, duels
 - `HerdSim/Output`, `HerdSim/Commands`: files, verdicts, charts, frames and the command line
+- `HerdSim/Films`: film files, recording, drawing, and the search for scenes

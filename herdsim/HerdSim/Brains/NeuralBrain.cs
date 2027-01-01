@@ -78,6 +78,27 @@ public sealed class NeuralBrain(int hidden, int inputs = Senses.BasicCount, bool
         if (learning) Remember(experience, layer[..hidden], layer[hidden..], actions);
     }
 
+    /// <summary>
+    /// The activity of the hidden neurons, for showing a brain at work: first for what it senses, then, in a symmetric brain, for the
+    /// mirror image of that.
+    /// </summary>
+    public void Watch(ReadOnlySpan<float> genome, ReadOnlySpan<float> senses, Span<float> layer)
+    {
+        Span<float> mirrored = stackalloc float[inputs];
+        Senses.Mirror(senses, mirrored);
+        Feel(genome, senses, mirrored, layer);
+    }
+
+    /// <summary>Strength of the connection from a sense to a hidden neuron.</summary>
+    public float WeightIn(ReadOnlySpan<float> genome, int sense, int neuron) => genome[neuron * inputs + sense];
+
+    /// <summary>Strength of the inherited connection from a hidden neuron to an action.</summary>
+    public float WeightOut(ReadOnlySpan<float> genome, int neuron, int action) => genome[hidden * inputs + action * (hidden + 1) + neuron];
+
+    /// <summary>What life added to that connection. 0 for actions that do not learn.</summary>
+    public float Learned(ReadOnlySpan<float> experience, int neuron, int action) =>
+        action < Learning && !experience.IsEmpty ? experience[action * hidden + neuron] : 0;
+
     /// <summary>Changes the connections that were active before a good or bad experience.</summary>
     private void Reinforce(ReadOnlySpan<float> genome, Span<float> experience, float reward)
     {

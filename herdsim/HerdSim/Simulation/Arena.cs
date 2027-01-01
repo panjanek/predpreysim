@@ -38,6 +38,14 @@ public readonly record struct Handicap
     public float? PreyFeel { get; init; }
 }
 
+public enum Outcome { Miss, Wound, Kill }
+
+/// <summary>A predator's attack and where its prey was.</summary>
+public readonly record struct Attack(int Predator, int Prey, float X, float Y, Outcome Outcome);
+
+/// <summary>A prey that ate an item in a world with good and poisonous food.</summary>
+public readonly record struct Meal(int Prey, bool Good);
+
 /// <summary>The brains and genomes that enter a world. A null genome means a scripted creature.</summary>
 public sealed record Cast(IBrain PreyBrain, IBrain PredatorBrain, float[]?[] Prey, float[]?[] Predators);
 
@@ -105,8 +113,9 @@ public sealed partial class Arena
     public float[] ItemY { get; }
     public (float X, float Y)[] Refuges { get; }
     public ScentField? Scent { get; }
-    /// <summary>Where prey died during the latest step.</summary>
-    public List<(float X, float Y)> LatestKills { get; } = [];
+    /// <summary>What happened during the latest step.</summary>
+    public List<Attack> LatestAttacks { get; } = [];
+    public List<Meal> LatestMeals { get; } = [];
     public Tally Tally { get; private set; } = new();
 
     public Arena(Recipe recipe, Cast cast, ulong seed, Handicap handicap = default, bool continuous = false)
@@ -174,7 +183,8 @@ public sealed partial class Arena
 
     public void Step()
     {
-        LatestKills.Clear();
+        LatestAttacks.Clear();
+        LatestMeals.Clear();
         Tally[Count.StepsRun]++;
         Tally[Count.PreySteps] += PreyAlive;
         Tally[Count.PredatorSteps] += PredatorsAlive;
@@ -214,6 +224,9 @@ public sealed partial class Arena
     }
 
     private bool IsPrey(int slot) => slot < PredatorStart;
+
+    /// <summary>Whether this prey noticed a predator during the latest step.</summary>
+    public bool SeesPredator(int prey) => _seesPredator[prey];
 
     private void Enter(int slot, float[]? genome, float x, float y, float energy)
     {

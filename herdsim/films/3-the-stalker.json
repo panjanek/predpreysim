@@ -1,0 +1,27 @@
+// Needs: herdsim sweep sweeps/stalking-both-evolve.json
+{
+  "title": "The stalker",
+  "subtitle": "Prey notice fast predators from afar, but slow ones only when they are close.",
+  "run": "../runs/stalking-both-evolve/trained-first/seed-71",
+  "preyColors": "alertness",
+  "parts": [
+    {
+      // It creeps from step 211, dashes at 419 and kills at 465.
+      "world": 150, "follow": "predator 0",
+      "from": 60, "to": 690,
+      "speed": { "60": 24, "215": 22, "395": 22, "420": 10, "466": 10, "480": 24, "690": 26 },
+      "height": { "60": 400, "96": 400, "330": 210, "425": 120, "475": 120, "560": 220 },
+      "captions": [
+        { "from": 74, "to": 250, "text": "A lone predator. It tires after a short sprint." },
+        { "from": 262, "to": 400, "text": "So it creeps, slowly enough to stay unnoticed." },
+        { "from": 418, "to": 462, "text": "Now it dashes." },
+        { "from": 480, "to": 580, "text": "If prey noticed it from afar, it would catch only a third as much." },
+        { "from": 590, "to": 690, "text": "Nobody programmed this. Both species evolved against each other." }
+      ],
+      "charts": [
+        { "title": "distance to the nearest prey", "lines": ["preyDistance"], "max": 120 },
+        { "title": "its speed, 1 = sprint", "lines": ["speed"] }
+      ]
+    }
+  ]
+}

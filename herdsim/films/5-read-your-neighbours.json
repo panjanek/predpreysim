@@ -1,0 +1,26 @@
+// Needs: herdsim run recipes/one-world-small-population.json --seeds 109
+{
+  "title": "Read your neighbours",
+  "subtitle": "Grazing prey keep their heads down and often miss a predator. But they see how fast their neighbours move.",
+  "run": "../runs/one-world-small-population/seed-109",
+  "preyColors": "alertness",
+  "parts": [
+    {
+      // 4 of 16 prey see the predators by step 1620. All 16 then run. Without the movement of their neighbours, with all other
+      // senses unchanged, none of them would have started at the step at which it did; without any sight of the predators, 15 would.
+      "world": 27, "follow": "prey 0", "camera": "herd",
+      "from": 1350, "to": 1990,
+      "speed": { "1350": 34, "1570": 24, "1604": 6, "1660": 7, "1700": 26, "1990": 32 },
+      "height": { "1350": 404, "1380": 404, "1590": 150, "1670": 150, "1800": 340 },
+      "captions": [
+        { "from": 1365, "to": 1500, "text": "A herd of sixteen is grazing." },
+        { "from": 1515, "to": 1602, "text": "Two predators have just caught a straggler. Now they come for the herd." },
+        { "from": 1607, "to": 1626, "text": "A few look up and see them (white)." },
+        { "from": 1628, "to": 1668, "text": "What sets the others off is not the sight of them. It is their neighbours' movement." },
+        { "from": 1705, "to": 1800, "text": "All sixteen get away." },
+        { "from": 1816, "to": 1985, "text": "If they noticed each other's movement late, they would be caught 2.5 times as often." }
+      ],
+      "charts": [{ "title": "prey", "lines": ["seeing", "running"], "from": 1350, "to": 1990 }]
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+// Needs: herdsim run recipes/one-world-learning.json --seeds 202 --set food.swaps=1 --out runs/one-world-learning-swap
+{
+  "title": "Learning what to eat",
+  "subtitle": "One kind of food is poisonous. Which one is drawn anew for every life, so nobody can be born knowing it.",
+  "run": "../runs/one-world-learning-swap/seed-202",
+  "parts": [
+    {
+      "world": 6, "follow": "prey 6",
+      "from": 0, "to": 1775,
+      "speed": { "0": 22, "144": 26, "342": 40, "830": 46, "900": 90, "980": 90, "1040": 22, "1184": 24, "1376": 40 },
+      "height": { "0": 300, "93": 140, "857": 150, "940": 200, "1040": 140, "1496": 150, "1736": 260 },
+      "captions": [
+        { "from": 22, "to": 170, "text": "A newborn tries both kinds of food." },
+        { "from": 199, "to": 463, "text": "After a few bites, its brain has changed (yellow) and it avoids the poison." },
+        { "from": 504, "to": 812, "text": "Evolution did not give it the answer. It gave it the ability to learn." },
+        { "from": 1046, "to": 1160, "text": "Half-way through its life, good and bad swap." },
+        { "from": 1184, "to": 1416, "text": "It bites into poison again, and learns again." },
+        { "from": 1456, "to": 1736, "text": "Nothing of this is inherited. Its children start from zero." }
+      ],
+      "charts": [
+        { "title": "every bite: good or poisonous", "events": "meals" },
+        { "title": "good food, last 6 bites", "lines": ["goodFood"] }
+      ]
+    }
+  ]
+}
